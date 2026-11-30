@@ -187,6 +187,9 @@ for review automatically"). Uploads and the store listing then go to Play unsent
 warning on the run: send them for review from *Publishing overview* in Play Console. Once Play
 has reviewed them, it sends the next upload's changes itself again.
 
+When Play fails an upload for a moment ("The service is currently unavailable"), the workflow
+tries it again once, a minute later, before committing it unsent.
+
 ### Before testing more widely
 
 Closed or open testing and production go through review, which needs the *App content*

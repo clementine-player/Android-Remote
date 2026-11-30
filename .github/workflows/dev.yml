@@ -174,9 +174,32 @@ jobs:
 
       - name: Upload to the testing tracks
         id: upload
-        # Play may refuse to send changes for review itself (below).
+        # Play may fail for a moment, or refuse to send changes for review itself (below).
         continue-on-error: true
         if: steps.setup.outputs.play == 'true'
+        uses: r0adkll/upload-google-play@v1.1.5
+        with:
+          # The federated credentials from the auth step, not a service account key.
+          serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
+          packageName: org.clementine_player.remote
+          releaseFiles: ${{ runner.temp }}/ClementineRemote-play-release.aab
+          releaseName: ${{ steps.version.outputs.name }}
+          # R8's map of the names it shortened, so Play shows readable stack traces.
+          mappingFile: app/build/outputs/mapping/playRelease/mapping.txt
+          tracks: internal,alpha,beta
+          # "draft" until the app's first release has been rolled out in Play Console.
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+          whatsNewDirectory: whatsnew
+
+      # Play sometimes fails for a moment ("The service is currently unavailable"): try again
+      # first, since it would still send the changes for review itself, and refuse them unsent.
+      - name: Wait before trying again
+        if: steps.setup.outputs.play == 'true' && steps.upload.outcome == 'failure'
+        run: sleep 60
+      - name: Upload to the testing tracks, again
+        id: upload_again
+        continue-on-error: true
+        if: steps.setup.outputs.play == 'true' && steps.upload.outcome == 'failure'
         uses: r0adkll/upload-google-play@v1.1.5
         with:
           # The federated credentials from the auth step, not a service account key.
@@ -194,7 +217,7 @@ jobs:
       # When Play wants changes sent for review from Play Console (after a rejection, say), it
       # refuses to send them itself: commit them unsent, for someone to send there.
       - name: Upload to the testing tracks, without sending it for review
-        if: steps.setup.outputs.play == 'true' && steps.upload.outcome == 'failure'
+        if: steps.setup.outputs.play == 'true' && steps.upload_again.outcome == 'failure'
         uses: r0adkll/upload-google-play@v1.1.5
         with:
           # The federated credentials from the auth step, not a service account key.
@@ -210,7 +233,7 @@ jobs:
           whatsNewDirectory: whatsnew
           changesNotSentForReview: true
       - name: Say it needs sending for review
-        if: steps.setup.outputs.play == 'true' && steps.upload.outcome == 'failure'
+        if: steps.setup.outputs.play == 'true' && steps.upload_again.outcome == 'failure'
         run: |
           echo "::warning::Google Play wouldn't send this development build for review itself, so it waits in Play Console: send it for review from Publishing overview."
 
