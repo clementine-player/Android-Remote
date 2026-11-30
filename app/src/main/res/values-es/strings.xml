@@ -411,6 +411,9 @@
     <!-- Music saved on the phone, as opposed to Clementine on the computer: the title of the tab's
          screen, and where the music plays from. -->
     <string name="sync_on_this_phone">En este teléfono</string>
+    <!-- On the connect screen, under "Or enter its address": instead of connecting, play the music
+         saved on the phone. -->
+    <string name="sync_connect_or_play">O reproducir lo que hay en este teléfono</string>
     <!-- On the connect screen, under On this phone: how many songs are saved on the phone. -->
     <plurals name="sync_connect_songs">
         <item quantity="one">%d canción</item>
