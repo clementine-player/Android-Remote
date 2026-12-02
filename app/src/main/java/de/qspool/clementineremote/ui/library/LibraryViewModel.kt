@@ -150,6 +150,10 @@ class LibraryViewModel(
 
     private var searching: Job? = null
 
+    private var openingLevel: Job? = null
+
+    private var openingResult: Job? = null
+
     private val _state = MutableStateFlow(LibraryState())
 
     val state: StateFlow<LibraryState> = _state.asStateFlow()
@@ -325,7 +329,11 @@ class LibraryViewModel(
             addToPlaylist(listOf(item), AddAction.PLAY_IF_STOPPED)
             return
         }
-        viewModelScope.launch {
+        // Cancel any prior pending open and check depth/identity to prevent double-tap duplicates
+        // or stale IO results landing after back()/refresh().
+        openingLevel?.cancel()
+        val depth = _state.value.levels.size
+        openingLevel = viewModelScope.launch {
             val below = withContext(io) {
                 try {
                     browser.level(item)
@@ -333,12 +341,15 @@ class LibraryViewModel(
                     null
                 }
             } ?: return@launch
-            _state.update { it.copy(levels = it.levels + below) }
+            _state.update {
+                if (it.levels.size == depth && it.shown === shown) it.copy(levels = it.levels + below) else it
+            }
         }
     }
 
     /** Goes up a level; false at the top. */
     fun back(): Boolean {
+        openingLevel?.cancel()
         if (_state.value.levels.size <= 1) {
             return false
         }
@@ -383,7 +394,10 @@ class LibraryViewModel(
             addResults(listOf(item), AddAction.PLAY_IF_STOPPED)
             return
         }
-        viewModelScope.launch {
+        // Cancel earlier opens and check search identity so double-taps or seeAll/back don't race.
+        val expected = _state.value.search ?: return
+        openingResult?.cancel()
+        openingResult = viewModelScope.launch {
             val below = withContext(io) {
                 try {
                     searchBrowser.level(item)
@@ -391,17 +405,21 @@ class LibraryViewModel(
                     null
                 }
             } ?: return@launch
-            _state.update { it.copy(search = it.search?.opened(below)) }
+            _state.update {
+                if (it.search === expected) it.copy(search = it.search.opened(below)) else it
+            }
         }
     }
 
     /** Shows all of a [section] of the search results. */
     fun seeAll(section: SearchSection) {
+        openingResult?.cancel()
         _state.update { it.copy(search = it.search?.seeAll(section)) }
     }
 
     /** Closes the search results' page shown; false at their sections. */
     fun backInResults(): Boolean {
+        openingResult?.cancel()
         val search = _state.value.search?.back() ?: return false
         _state.update { it.copy(search = search) }
         return true
