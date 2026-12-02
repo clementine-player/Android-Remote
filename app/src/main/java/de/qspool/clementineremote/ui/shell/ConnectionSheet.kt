@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.SharedPreferencesKeys
+import de.qspool.clementineremote.backend.Clementine
 import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.utils.Utilities
 import kotlinx.coroutines.delay
@@ -213,8 +214,9 @@ private fun Item(icon: Int, title: Int, summary: Int?, tag: String, onClick: () 
 internal fun readConnectionStats(context: Context, rate: TrafficRate): ConnectionStats {
     val preferences = App.getPreferences()
     val ip = preferences.getString(SharedPreferencesKeys.SP_KEY_IP, "").orEmpty()
-    val port = preferences.getString(SharedPreferencesKeys.SP_KEY_PORT, "")?.toIntOrNull() ?: 0
-    // As Clementine names its computer; or else as the network does, or its address.
+    // Fall back to DefaultPort when unset or out of range instead of displaying port 0.
+    val port = preferences.getString(SharedPreferencesKeys.SP_KEY_PORT, "")
+        ?.toIntOrNull()?.takeIf { it in 1..65535 } ?: Clementine.DefaultPort
     val host = RemoteRepository.outputs.value.computerName
         ?: App.Clementine.hostname?.takeIf { it.isNotBlank() }
         ?: ip.ifBlank { context.getString(R.string.fragment_title_connection) }
