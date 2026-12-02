@@ -96,7 +96,6 @@ internal fun SettingsScreen(
 private fun PlayerSettings(store: PreferenceStore) {
     SettingsHeading(stringResource(R.string.pref_cat_player))
     booleanSetting(store, SharedPreferencesKeys.SP_KEY_USE_VOLUMEKEYS, true, R.string.pref_volume_title, R.string.pref_volume_summary)
-    booleanSetting(store, SharedPreferencesKeys.SP_SHOW_TRACKNO, true, R.string.pref_trackno_title, R.string.pref_trackno_summary)
     booleanSetting(store, SharedPreferencesKeys.SP_LASTFM, true, R.string.pref_lastfm_title, R.string.pref_lastfm_summary)
     val lowerVolume = booleanSetting(
         store, SharedPreferencesKeys.SP_LOWER_VOLUME, true, R.string.pref_lower_volume_title, R.string.pref_lower_volume_summary,
