@@ -37,6 +37,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.core.util.Consumer
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.SharedPreferencesKeys
@@ -49,6 +50,7 @@ import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineMessageFactory
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.DownloadItem
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
+import de.qspool.clementineremote.backend.sync.PhonePlayer
 import de.qspool.clementineremote.ui.settings.ClementineSettings
 import de.qspool.clementineremote.ui.shell.AppShell
 import de.qspool.clementineremote.ui.shell.Destination
@@ -83,6 +85,11 @@ class MainActivity : ComponentActivity(), ShellActions {
 
     /** Whether to show the connect screen once disconnected, rather than leave the app. */
     private var openConnectScreen = true
+
+    // Sync mediaController whenever switching between Clementine and PhonePlayer swaps the token.
+    private val platformTokenListener = Consumer<android.media.session.MediaSession.Token?> { token ->
+        syncMediaController(token)
+    }
 
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -165,7 +172,11 @@ class MainActivity : ComponentActivity(), ShellActions {
 
         // The volume keys set Clementine's volume, if the settings say so: they go to the media
         // session, and Android shows its volume panel for Clementine.
-        val token = MediaSessionController.getPlatformToken()
+        syncMediaController(MediaSessionController.getPlatformToken())
+        MediaSessionController.addPlatformTokenListener(platformTokenListener)
+    }
+
+    private fun syncMediaController(token: android.media.session.MediaSession.Token?) {
         mediaController = if (token != null && usesVolumeKeys()) MediaController(this, token) else null
     }
 
@@ -174,6 +185,7 @@ class MainActivity : ComponentActivity(), ShellActions {
 
     override fun onPause() {
         super.onPause()
+        MediaSessionController.removePlatformTokenListener(platformTokenListener)
         App.ClementineConnection?.setUiHandler(null)
     }
 
@@ -196,20 +208,26 @@ class MainActivity : ComponentActivity(), ShellActions {
      * without Clementine, the phone's.
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (mediaController == null && !shell.offline && usesVolumeKeys() && isVolumeKey(keyCode)) {
+        // Let PhonePlayer use Android's media stream even while connected to Clementine.
+        if (mediaController == null && !shell.offline && !PhonePlayer.isActive() &&
+            usesVolumeKeys() && isVolumeKey(keyCode)
+        ) {
             val step = App.getPreferences().getString(SharedPreferencesKeys.SP_VOLUME_INC, Clementine.DefaultVolumeInc)
                 ?.toIntOrNull() ?: Clementine.DefaultVolumeInc.toInt()
             val current = App.Clementine.volume
-            val volume = if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) current + step else current - step
+            // Clamp before sending so stepped keys never emit out-of-range volume messages.
+            val volume = (if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) current + step else current - step).coerceIn(0, 100)
             RemoteRepository.send(ClementineMessageFactory.buildVolumeMessage(volume))
-            makeToast(getString(R.string.playler_volume) + " " + volume.coerceIn(0, 100) + "%")
+            makeToast(getString(R.string.playler_volume) + " " + volume + "%")
             return true
         }
         return super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (mediaController == null && !shell.offline && usesVolumeKeys() && isVolumeKey(keyCode)) {
+        if (mediaController == null && !shell.offline && !PhonePlayer.isActive() &&
+            usesVolumeKeys() && isVolumeKey(keyCode)
+        ) {
             return true
         }
         return super.onKeyUp(keyCode, event)
