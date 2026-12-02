@@ -218,7 +218,8 @@
     <string name="song_info_size">Size</string>
     <string name="song_info_filename">Filename</string>
     <string name="song_info_rating">Rating</string>
-    <string name="song_info_rated">Song rated $stars$ stars</string>
+    <!-- TalkBack announcement after rating a song. %1$s is the rating out of 5, such as 3 or 3.5. -->
+    <string name="song_info_rated">Song rated %1$s stars</string>
     <!-- TalkBack action on a rating star, rating the song half a star less, such as 3.5: the number is already written out. -->
     <string name="song_info_rate_half_stars">Rate %1$s stars</string>
 
