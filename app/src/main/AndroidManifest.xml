@@ -43,7 +43,7 @@
     <application
         android:name="de.qspool.clementineremote.App"
         android:icon="@drawable/ic_launcher"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:largeHeap="true"
         android:hardwareAccelerated="true"
         android:supportsRtl="true"
