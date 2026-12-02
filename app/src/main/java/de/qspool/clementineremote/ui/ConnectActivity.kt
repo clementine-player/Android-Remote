@@ -125,7 +125,6 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
 
     private val retryDiscoveryRunnable = Runnable { autoConnect(state.servers.value) }
 
-
     /** The network name of the Clementine being connected to, if it was picked from the network. */
     private var serverName: String? = null
 
@@ -329,9 +328,14 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         if (hasLocalNetwork() || !InetAddresses.isNumericAddress(host)) {
             return false
         }
-        val connectivity = getSystemService(ConnectivityManager::class.java)
+        // Guard missing ConnectivityManager or unparseable literals so diagnostics never crash.
+        val connectivity = getSystemService(ConnectivityManager::class.java) ?: return false
         val network = connectivity.activeNetwork ?: return false
-        val address = InetAddress.getByName(host)
+        val address = try {
+            InetAddress.getByName(host)
+        } catch (_: Exception) {
+            return false
+        }
         return connectivity.getLinkProperties(network)?.routes.orEmpty().any {
             !it.hasGateway() && it.matches(address)
         }
@@ -545,8 +549,10 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         }
         autoConnectName = null
         failedAutoConnectTarget = null
+        // WifiManager is null on devices without Wi-Fi hardware (e.g., Ethernet-only TV boxes).
+        val wifi = applicationContext.getSystemService(WifiManager::class.java)
         @Suppress("DEPRECATION")
-        val ip = applicationContext.getSystemService(WifiManager::class.java).connectionInfo.ipAddress
+        val ip = wifi?.connectionInfo?.ipAddress ?: 0
         val message = when {
             // Android drops this silently, so nothing else says why the attempt went nowhere.
             isLocalNetworkBlocked(state.host.value) -> getString(R.string.local_network_on_link)
@@ -614,7 +620,11 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     /** The Clementines found on the network changed. */
     fun serviceFound() {
         val servers = discovery?.services.orEmpty().mapNotNull { service ->
-            service.inet4Addresses.firstOrNull()?.let { Server(service.name, it.hostAddress.orEmpty(), service.port) }
+            // Prefer IPv4, then routable/ULA IPv6 over link-local IPv6 (which needs a scope ID).
+            val addr = service.inet4Addresses.firstOrNull()
+                ?: service.inet6Addresses.firstOrNull { !it.isLinkLocalAddress }
+                ?: service.inet6Addresses.firstOrNull()
+            addr?.hostAddress?.takeIf { it.isNotBlank() }?.let { Server(service.name, it, service.port) }
         }
         state.setServers(servers)
         autoConnect(servers)
