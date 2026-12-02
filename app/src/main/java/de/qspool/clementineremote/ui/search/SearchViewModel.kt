@@ -1,6 +1,7 @@
 package de.qspool.clementineremote.ui.search
 
 import android.content.SharedPreferences
+import android.database.sqlite.SQLiteException
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -129,7 +130,15 @@ class SearchViewModel(
         searchId = id
         viewModelScope.launch {
             val query = _state.value.searchedFor.orEmpty()
-            val sections = withContext(io) { SearchSections.of(query, candidates(id)) }
+            val sections = withContext(io) {
+                val found = try {
+                    candidates(id)
+                } catch (_: SQLiteException) {
+                    // GlobalSearchDatabaseHelper can reset/clear concurrently on a new search.
+                    emptyList()
+                }
+                SearchSections.of(query, found)
+            }
             if (searchId != id) {
                 return@launch
             }
@@ -153,7 +162,13 @@ class SearchViewModel(
         }
         val id = searchId ?: return
         viewModelScope.launch {
-            val below = withContext(io) { SongBrowser { newQuery(id) }.level(item) }
+            val below = withContext(io) {
+                try {
+                    SongBrowser { newQuery(id) }.level(item)
+                } catch (_: SQLiteException) {
+                    null
+                }
+            } ?: return@launch
             _state.update { it.copy(results = it.results?.opened(below)) }
         }
     }
@@ -176,10 +191,14 @@ class SearchViewModel(
         viewModelScope.launch {
             val pages = _state.value.results?.pages ?: return@launch
             val reread = withContext(io) {
-                pages.map { page ->
-                    if (page is SearchPage.Opened) SearchPage.Opened(SongBrowser { newQuery(id) }.level(page.level.opened)) else page
+                try {
+                    pages.map { page ->
+                        if (page is SearchPage.Opened) SearchPage.Opened(SongBrowser { newQuery(id) }.level(page.level.opened)) else page
+                    }
+                } catch (_: SQLiteException) {
+                    null
                 }
-            }
+            } ?: return@launch
             _state.update { it.copy(results = it.results?.copy(pages = reread)) }
         }
     }
@@ -192,7 +211,11 @@ class SearchViewModel(
         val id = searchId ?: return
         viewModelScope.launch {
             val songs = withContext(io) {
-                SongBrowser { newQuery(id) }.songs(items).mapNotNull { it.url?.let(songFromUrl) }
+                try {
+                    SongBrowser { newQuery(id) }.songs(items).mapNotNull { it.url?.let(songFromUrl) }
+                } catch (_: SQLiteException) {
+                    emptyList()
+                }
             }
             if (songs.isEmpty()) {
                 return@launch
