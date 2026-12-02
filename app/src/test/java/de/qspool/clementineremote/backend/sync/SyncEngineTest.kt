@@ -501,6 +501,21 @@ class SyncEngineTest {
         assertTrue(clementine.opened.isEmpty())
     }
 
+    @Test
+    fun sweepsStalePartialsAfterCleanSync() {
+        val partialDir = File(covers.root, ".partial").apply { mkdirs() }
+        val stalePart = File(partialDir, "orphan.part").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val staleMeta = File(partialDir, "orphan.meta").apply { writeText("1\netag") }
+        rule("library/album/Pixies/Doolittle")
+        manifest("library/album/Pixies/Doolittle", song("a"))
+
+        engine.sync(clementine)
+
+        assertFalse(stalePart.exists())
+        assertFalse(staleMeta.exists())
+        assertFalse(partialDir.listFiles().orEmpty().any())
+    }
+
     private companion object {
         const val SERVER = "4f1c2d6e-8a0b-4c8e-9b7a-2e3f5d6c7b8a"
     }

@@ -1,20 +1,32 @@
 package de.qspool.clementineremote.backend.sync
 
+import android.annotation.SuppressLint
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.WorkerThread
 import de.qspool.clementineremote.backend.downloader.DownloadStorage
+import de.qspool.clementineremote.backend.downloader.FileDownloadStorage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.AudioFormat
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncItem
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncManifestState
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.MessageDigest
 import java.util.UUID
+
+/** An opened HTTP response stream for a synced song, with optional partial/ETag state. */
+data class OpenedSyncStream(
+    val stream: InputStream,
+    val partial: Boolean = false,
+    val etag: String? = null,
+)
 
 /** How the engine talks to the Clementine it syncs with, while connected to it. */
 @WorkerThread
@@ -29,6 +41,11 @@ interface SyncConnection {
     /** Opens a path Clementine gave, such as a song's /d/ or cover's /a/ URL, on its HTTP server. */
     @Throws(IOException::class)
     fun open(path: String): InputStream
+
+    /** Opens [path], asking to resume from [offset] when [ifRange] still matches Clementine's ETag. */
+    @Throws(IOException::class)
+    fun open(path: String, offset: Long, ifRange: String?): OpenedSyncStream =
+        OpenedSyncStream(open(path), partial = false, etag = null)
 }
 
 /** What a sync did for each rule, by rule id. */
@@ -77,6 +94,18 @@ class SyncEngine(
 ) {
 
     fun sync(connection: SyncConnection): SyncResult {
+        // Drop expired or 0-byte staging files while preserving recent resumable .part files.
+        sweepOrphanPartials()
+        val result = syncRules(connection)
+        // Once a sync finishes cleanly without interruptions or failed rules, no item in any active
+        // manifest should still have an incomplete .part file; anything left is stale.
+        if (!stopped() && result.rules.values.none { it is RuleResult.Failed }) {
+            sweepAllPartials()
+        }
+        return result
+    }
+
+    private fun syncRules(connection: SyncConnection): SyncResult {
         val serverId = connection.serverId
         val results = LinkedHashMap<Long, RuleResult>()
         for (rule in store.rules(serverId)) {
@@ -167,24 +196,109 @@ class SyncEngine(
         val name = SyncFiles.freeName(storage, dir, SyncFiles.fileName(song, item.mimeType), have?.uri)
 
         val timing = DownloadTiming(item.itemKey, item.sizeBytes)
-        val pending = storage.create(dir, name)
-        timing.phase("created")
-        val uri = try {
-            connection.open(item.url).use { input ->
-                timing.phase("opened")
-                copy(input, pending.outputStream, timing)
+        val fileStorage = storage as? FileDownloadStorage
+        val partialDir = fileStorage?.partialDir() ?: File(covers, ".partial")
+        val partialKey = partialCacheKey(serverId, item.itemKey)
+        val partialFile = File(partialDir, "$partialKey.part")
+        val metaFile = File(partialDir, "$partialKey.meta")
+        val itemVersion = item.version.toString()
+        val (resumeOffset, resumeEtag) = readPartialMeta(partialFile, metaFile, itemVersion)
+
+        val extraStaging = if (item.sizeBytes > 0L) (item.sizeBytes - resumeOffset).coerceAtLeast(0L) else 0L
+        val stagingFree = availableBytes(partialDir)
+        // Stage on destination volume for FileDownloadStorage (zero-copy rename), or in internal cache
+        // only when staging won't risk filling internal storage or requiring 2x free space on destination.
+        val stageLocally = fileStorage != null ||
+            item.sizeBytes <= 0L ||
+            ((stagingFree < 0L || stagingFree >= extraStaging * 2L) &&
+                (destFree < 0L || destFree >= item.sizeBytes + extraStaging))
+
+        val uri: Uri = if (stageLocally) {
+            val opened = connection.open(item.url, resumeOffset, resumeEtag)
+            timing.phase("opened")
+            val activeEtag = opened.etag ?: resumeEtag ?: "${item.itemKey}:${item.version}"
+            try {
+                partialDir.mkdirs()
+                writePartialMeta(metaFile, itemVersion, activeEtag)
+                opened.stream.use { input ->
+                    // Append only when the server returned 206 at our offset; 200/416 retries start at 0.
+                    FileOutputStream(partialFile, opened.partial && resumeOffset > 0).use { out ->
+                        copy(input, out, timing)
+                    }
+                }
+                timing.phase("copied")
+            } catch (e: IOException) {
+                timing.failed(e)
+                throw e
             }
-            timing.phase("copied")
-            pending.commit().also { timing.phase("committed") }
-        } catch (e: IOException) {
-            timing.failed(e)
-            pending.abort()
-            throw e
-        } catch (e: RuntimeException) {
-            // MediaStore reports some failures, such as a full volume, as runtime exceptions.
-            timing.failed(e)
-            pending.abort()
-            throw IOException(e)
+
+            if (fileStorage != null) {
+                try {
+                    fileStorage.commitPartial(dir, name, partialFile).also {
+                        timing.phase("committed")
+                    }
+                } catch (e: IOException) {
+                    timing.failed(e)
+                    throw e
+                }
+            } else {
+                val pending = storage.create(dir, name)
+                timing.phase("created")
+                try {
+                    FileInputStream(partialFile).use { input ->
+                        input.copyTo(pending.outputStream)
+                    }
+                    pending.commit().also { timing.phase("committed") }
+                } catch (e: IOException) {
+                    timing.failed(e)
+                    pending.abort()
+                    throw e
+                } catch (e: RuntimeException) {
+                    // MediaStore reports some failures, such as a full volume, as runtime exceptions.
+                    timing.failed(e)
+                    pending.abort()
+                    throw IOException(e)
+                } finally {
+                    // Network copy failures already threw above (leaving .part/.meta to resume);
+                    // once staging finishes and MediaStore copy begins, discard .part either way.
+                    partialFile.delete()
+                }
+            }.also {
+                partialFile.delete()
+                metaFile.delete()
+            }
+        } else {
+            partialFile.delete()
+            metaFile.delete()
+            // Tight storage: stream straight to PendingSong, opening HTTP before creating the
+            // pending entry so a failed open doesn't leave an orphan MediaStore row.
+            val opened = connection.open(item.url, 0L, null)
+            timing.phase("opened")
+            val pending = try {
+                storage.create(dir, name)
+            } catch (e: IOException) {
+                opened.stream.close()
+                throw e
+            } catch (e: RuntimeException) {
+                opened.stream.close()
+                throw IOException(e)
+            }
+            timing.phase("created")
+            try {
+                opened.stream.use { input ->
+                    copy(input, pending.outputStream, timing)
+                }
+                timing.phase("copied")
+                pending.commit().also { timing.phase("committed") }
+            } catch (e: IOException) {
+                timing.failed(e)
+                pending.abort()
+                throw e
+            } catch (e: RuntimeException) {
+                timing.failed(e)
+                pending.abort()
+                throw IOException(e)
+            }
         }
         timing.done()
 
@@ -209,6 +323,85 @@ class SyncEngine(
                 addedAt = have?.addedAt ?: now(),
             )
         )
+    }
+
+    private fun partialCacheKey(serverId: String, itemKey: String): String {
+        // NUL separator prevents collisions when serverId or itemKey contains delimiters.
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest("$serverId\u0000$itemKey".toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun readPartialMeta(partial: File, meta: File, expectedVersion: String): Pair<Long, String?> {
+        if (!partial.isFile || partial.length() <= 0L || !meta.isFile) {
+            return 0L to null
+        }
+        val lines = try {
+            meta.readLines()
+        } catch (e: IOException) {
+            return 0L to null
+        }
+        val version = lines.getOrNull(0)
+        val etag = lines.getOrNull(1)?.takeIf { it.isNotBlank() }
+        // Discard mismatched or incomplete pairs so stale bytes from another version aren't resumed.
+        if (version != expectedVersion || etag == null) {
+            partial.delete()
+            meta.delete()
+            return 0L to null
+        }
+        return partial.length() to etag
+    }
+
+    private fun writePartialMeta(meta: File, version: String, etag: String?) {
+        try {
+            meta.writeText(version + "\n" + etag.orEmpty())
+        } catch (ignored: IOException) {
+        }
+    }
+
+    @SuppressLint("UsableSpace")
+    private fun availableBytes(dir: File): Long {
+        // File.usableSpace returns 0 for non-existent dirs; walk up to the first existing ancestor.
+        var existing: File? = dir
+        while (existing != null && !existing.exists()) {
+            existing = existing.parentFile
+        }
+        return existing?.usableSpace ?: -1L
+    }
+
+    private fun partialDirs(): List<File> = buildList {
+        add(File(covers, ".partial"))
+        (storage as? FileDownloadStorage)?.partialDir()?.let { add(it) }
+    }
+
+    private fun sweepOrphanPartials() {
+        val staleCutoff = now() - STALE_PARTIAL_AGE_MS
+        for (dir in partialDirs()) {
+            val files = dir.listFiles() ?: continue
+            for (file in files) {
+                val name = file.name
+                // Delete 0-byte or >7-day .part files and orphaned .meta files whose .part is gone.
+                if (name.endsWith(".part") &&
+                    (file.length() == 0L || file.lastModified() in 1L until staleCutoff)
+                ) {
+                    val key = name.removeSuffix(".part")
+                    file.delete()
+                    File(dir, "$key.meta").delete()
+                } else if (name.endsWith(".meta")) {
+                    val key = name.removeSuffix(".meta")
+                    val part = File(dir, "$key.part")
+                    if (!part.isFile || part.length() == 0L) {
+                        file.delete()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun sweepAllPartials() {
+        for (dir in partialDirs()) {
+            dir.listFiles()?.forEach { it.delete() }
+        }
     }
 
     /**
@@ -307,6 +500,7 @@ private class DownloadTiming(private val itemKey: String, private val expectedBy
 }
 
 private const val TAG = "SyncEngine"
+private const val STALE_PARTIAL_AGE_MS = 7L * 24 * 60 * 60 * 1000L
 
 /** Deletes [serverId]'s songs that no rule wants, as after a rule is removed. Returns how many. */
 @WorkerThread
