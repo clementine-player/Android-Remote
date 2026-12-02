@@ -31,6 +31,7 @@ import de.qspool.clementineremote.backend.ClementineSimpleConnection;
 import de.qspool.clementineremote.backend.elements.DownloaderResult;
 import de.qspool.clementineremote.backend.elements.DownloaderResult.DownloadResult;
 import de.qspool.clementineremote.backend.pb.ClementineMessage;
+import de.qspool.clementineremote.backend.pb.ClementineMessage.ErrorMessage;
 import de.qspool.clementineremote.backend.pb.ClementineMessageFactory;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.DownloadItem;
@@ -44,6 +45,10 @@ import de.qspool.clementineremote.utils.Utilities;
 
 public class ClementineSongDownloader extends
         BackgroundTask<ClementineMessage, DownloadStatus, DownloaderResult> {
+
+    private static final int READ_TIMEOUT_MS = 3000;
+
+    private static final long IDLE_TIMEOUT_MS = 120_000L;
 
     public static class DownloadedSong {
         public MySong song;
@@ -142,6 +147,12 @@ public class ClementineSongDownloader extends
     }
 
     @Override
+    protected void onCancelRequested() {
+        // Socket.connect() ignores Thread.interrupt(); close an in-flight handshake socket immediately.
+        mClient.abortConnecting();
+    }
+
+    @Override
     protected void onCancelled(DownloaderResult result) {
         onPostExecute(result);
     }
@@ -181,117 +192,131 @@ public class ClementineSongDownloader extends
 
         DownloadStorage.PendingSong pending = null;
         MySong currentSong = new MySong();
+        long lastActivityMs = System.currentTimeMillis();
 
         // Do we have a playlist?
         checkIsPlaylist(clementineMessage);
 
-        // Now request the songs
-        mClient.sendRequest(clementineMessage);
-
-        while (true) {
-            // Check if the user canceled the process
-            if (isCancelled()) {
-                result = new DownloaderResult(mId, DownloadResult.CANCELLED);
-                break;
+        try {
+            // Now request the songs
+            if (!mClient.sendRequest(clementineMessage)) {
+                return new DownloaderResult(mId, DownloadResult.CONNECTION_ERROR);
             }
 
-            // Get the raw protocol buffer
-            ClementineMessage message = mClient.getProtoc(0);
-
-            // Check if an error occured
-            if (message.isErrorMessage()) {
-                result = new DownloaderResult(mId, DownloadResult.CONNECTION_ERROR);
-                break;
-            }
-
-            // Is the download forbidden?
-            if (message.getMessageType() == MsgType.DISCONNECT) {
-                result = new DownloaderResult(mId, message);
-                break;
-            }
-
-            // Download finished?
-            if (message.getMessageType() == MsgType.DOWNLOAD_QUEUE_EMPTY) {
-                break;
-            }
-
-            // Total file size
-            if (message.getMessageType() == MsgType.DOWNLOAD_TOTAL_SIZE) {
-                mTotalFileSize = message.getMessage().getResponseDownloadTotalSize().getTotalSize();
-                continue;
-            }
-
-            // Transcoding files?
-            if (message.getMessageType() == MsgType.TRANSCODING_FILES) {
-                parseTranscodingMessage(message);
-                continue;
-            }
-
-            // Ignore other elements!
-            if (message.getMessageType() != MsgType.SONG_FILE_CHUNK) {
-                continue;
-            }
-
-            ResponseSongFileChunk chunk = message.getMessage().getResponseSongFileChunk();
-
-            // If we received chunk no 0, then we have to decide wether to
-            // accept the song offered or not
-            if (chunk.getChunkNumber() == 0) {
-                currentSong = MySong.fromProtocolBuffer(chunk.getSongMetadata());
-                boolean accepted = processSongOffer(currentSong, chunk);
-
-                // If we don't accept the file, add the size so the DownloadManager can show it correctly
-                if (!accepted) {
-                    mTotalDownloaded += chunk.getSize();
-                    updateProgress(chunk, currentSong);
+            while (true) {
+                // Check if the user canceled the process
+                if (isCancelled()) {
+                    result = new DownloaderResult(mId, DownloadResult.CANCELLED);
+                    break;
                 }
 
-                continue;
-            }
+                // Read raw frames (without mutating global player state) using a finite timeout so
+                // cancellation unblocks promptly while still allowing IDLE_TIMEOUT_MS for transcoding/stalls.
+                ClementineMessage message = mClient.readRawProtoc(READ_TIMEOUT_MS);
 
-            try {
-                // Check if we need to create a new file
-                if (pending == null) {
-                    // Check if we have enough free space where the song goes
-                    long freeSpace = mStorage.freeSpace();
-                    if (freeSpace >= 0 && chunk.getSize() > freeSpace) {
-                        result = new DownloaderResult(mId, DownloadResult.INSUFFIANT_SPACE);
-                        break;
+                // Check if an error occurred
+                if (message.isErrorMessage()) {
+                    if (message.getErrorMessage() == ErrorMessage.TIMEOUT) {
+                        if ((System.currentTimeMillis() - lastActivityMs) >= IDLE_TIMEOUT_MS) {
+                            result = new DownloaderResult(mId, DownloadResult.CONNECTION_ERROR);
+                            break;
+                        }
+                        continue;
+                    }
+                    result = new DownloaderResult(mId, DownloadResult.CONNECTION_ERROR);
+                    break;
+                }
+                lastActivityMs = System.currentTimeMillis();
+
+                // Is the download forbidden?
+                if (message.getMessageType() == MsgType.DISCONNECT) {
+                    result = new DownloaderResult(mId, message);
+                    break;
+                }
+
+                // Download finished?
+                if (message.getMessageType() == MsgType.DOWNLOAD_QUEUE_EMPTY) {
+                    break;
+                }
+
+                // Total file size
+                if (message.getMessageType() == MsgType.DOWNLOAD_TOTAL_SIZE) {
+                    mTotalFileSize = message.getMessage().getResponseDownloadTotalSize().getTotalSize();
+                    continue;
+                }
+
+                // Transcoding files?
+                if (message.getMessageType() == MsgType.TRANSCODING_FILES) {
+                    parseTranscodingMessage(message);
+                    continue;
+                }
+
+                // Ignore other elements!
+                if (message.getMessageType() != MsgType.SONG_FILE_CHUNK) {
+                    continue;
+                }
+
+                ResponseSongFileChunk chunk = message.getMessage().getResponseSongFileChunk();
+
+                // If we received chunk no 0, then we have to decide wether to
+                // accept the song offered or not
+                if (chunk.getChunkNumber() == 0) {
+                    currentSong = MySong.fromProtocolBuffer(chunk.getSongMetadata());
+                    boolean accepted = processSongOffer(currentSong, chunk);
+
+                    // If we don't accept the file, add the size so the DownloadManager can show it correctly
+                    if (!accepted) {
+                        mTotalDownloaded += chunk.getSize();
+                        updateProgress(chunk, currentSong);
                     }
 
-                    // This replaces an existing song. processSongOffer() only accepted the
-                    // song if there is none, or the user wants to override it and it differs.
-                    pending = mStorage.create(buildRelativeDir(chunk), buildFileName(chunk));
+                    continue;
                 }
 
-                chunk.getData().writeTo(pending.getOutputStream());
+                try {
+                    // Check if we need to create a new file
+                    if (pending == null) {
+                        // Check if we have enough free space where the song goes
+                        long freeSpace = mStorage.freeSpace();
+                        if (freeSpace >= 0 && chunk.getSize() > freeSpace) {
+                            result = new DownloaderResult(mId, DownloadResult.INSUFFIANT_SPACE);
+                            break;
+                        }
 
-                mTotalDownloaded += chunk.getData().size();
+                        // This replaces an existing song. processSongOffer() only accepted the
+                        // song if there is none, or the user wants to override it and it differs.
+                        pending = mStorage.create(buildRelativeDir(chunk), buildFileName(chunk));
+                    }
 
-                // Have we downloaded all chunks?
-                if (chunk.getChunkCount() == chunk.getChunkNumber()) {
-                    addDownloadedSong(new DownloadedSong(currentSong, pending.commit()));
-                    pending = null;
+                    chunk.getData().writeTo(pending.getOutputStream());
+
+                    mTotalDownloaded += chunk.getData().size();
+
+                    // Have we downloaded all chunks?
+                    if (chunk.getChunkCount() == chunk.getChunkNumber()) {
+                        addDownloadedSong(new DownloadedSong(currentSong, pending.commit()));
+                        pending = null;
+                    }
+
+                    // Update notification
+                    updateProgress(chunk, currentSong);
+                } catch (IOException | RuntimeException e) {
+                    // MediaStore reports some failures, such as a full or missing volume, as
+                    // runtime exceptions.
+                    result = new DownloaderResult(mId, DownloaderResult.DownloadResult.NOT_MOUNTED);
+                    break;
                 }
 
-                // Update notification
-                updateProgress(chunk, currentSong);
-            } catch (IOException | RuntimeException e) {
-                // MediaStore reports some failures, such as a full or missing volume, as
-                // runtime exceptions.
-                result = new DownloaderResult(mId, DownloaderResult.DownloadResult.NOT_MOUNTED);
-                break;
+            }
+        } finally {
+            // Delete an incomplete song
+            if (pending != null) {
+                pending.abort();
             }
 
+            // Disconnect at the end
+            mClient.disconnect(ClementineMessage.getMessage(MsgType.DISCONNECT));
         }
-
-        // Delete an incomplete song
-        if (pending != null) {
-            pending.abort();
-        }
-
-        // Disconnect at the end
-        mClient.disconnect(ClementineMessage.getMessage(MsgType.DISCONNECT));
 
         return result;
     }
