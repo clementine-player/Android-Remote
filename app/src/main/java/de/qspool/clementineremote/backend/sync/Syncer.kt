@@ -8,6 +8,7 @@ import androidx.core.content.edit
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.ClementinePlayerConnection
+import de.qspool.clementineremote.backend.ClementinePlayerConnection.ConnectionStatus
 import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.downloader.DownloadManager
 import de.qspool.clementineremote.backend.downloader.DownloadNetwork
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
@@ -184,8 +186,17 @@ object Syncer {
                 if (syncing.available) {
                     runOnce(
                         ClementineSyncConnection(
-                            syncing.serverId, RemoteRepository::send, RemoteRepository.syncManifests,
+                            syncing.serverId,
+                            RemoteRepository::send,
+                            RemoteRepository.syncManifests,
                             conn::getServerAddress,
+                            isConnected = {
+                                val status = RemoteRepository.connection.value
+                                status == ConnectionStatus.CONNECTED || status == ConnectionStatus.RECONNECTED
+                            },
+                            disconnected = RemoteRepository.connection.map {
+                                it == ConnectionStatus.DISCONNECTED || it == ConnectionStatus.RECONNECTING
+                            },
                         )
                     )
                 }
