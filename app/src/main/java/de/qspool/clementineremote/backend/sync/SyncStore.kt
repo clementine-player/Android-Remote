@@ -394,14 +394,17 @@ class SyncStore(context: Context, name: String? = DATABASE_NAME) :
             }
         }
 
-    /** Drops plays Clementine has accepted. */
+    /** Drops plays Clementine has accepted, chunked under SQLite's bind-parameter limit. */
     @WorkerThread
     fun removePlays(ids: Collection<Long>) {
         if (ids.isEmpty()) return
-        writableDatabase.delete(
-            "play_log", "id IN (${ids.joinToString(",") { "?" }})",
-            ids.map { it.toString() }.toTypedArray()
-        )
+        // Stay well below the 999-variable limit of SQLite < 3.32 (Android 11 and older).
+        for (chunk in ids.chunked(500)) {
+            writableDatabase.delete(
+                "play_log", "id IN (${chunk.joinToString(",") { "?" }})",
+                chunk.map { it.toString() }.toTypedArray()
+            )
+        }
     }
 
     private fun SyncRule.toValues() = ContentValues().apply {
