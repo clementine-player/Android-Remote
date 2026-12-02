@@ -43,6 +43,8 @@ class SyncEngineTest {
         private var next = 1
         private val uris = HashMap<String, Uri>()
 
+        var freeBytes: Long = -1L
+
         fun path(uri: String) = uris.entries.first { it.value.toString() == uri }.key
 
         override fun find(relativeDir: String, fileName: String): SavedSong? {
@@ -51,7 +53,7 @@ class SyncEngineTest {
             return SavedSong(uris[path], data.size.toLong())
         }
 
-        override fun freeSpace() = -1L
+        override fun freeSpace() = freeBytes
 
         override fun list(): List<StoredSong> = emptyList()
 
@@ -485,6 +487,18 @@ class SyncEngineTest {
             commit()
         }
         assertEquals("Track (2)", SyncFiles.freeName(storage, "Synced/", "Track", null))
+    }
+
+    @Test
+    fun failsEarlyWhenDestinationLacksFreeSpace() {
+        val album = rule("library/album/Pixies/Doolittle")
+        manifest("library/album/Pixies/Doolittle", song("a"))
+        storage.freeBytes = 10L
+
+        val result = engine.sync(clementine)
+
+        assertTrue(result.rules[album] is RuleResult.Failed)
+        assertTrue(clementine.opened.isEmpty())
     }
 
     private companion object {
