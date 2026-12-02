@@ -17,6 +17,9 @@
 
 package de.qspool.clementineremote.backend;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import de.qspool.clementineremote.backend.player.MySong;
 import de.qspool.clementineremote.backend.player.PlaylistManager;
 
@@ -38,6 +41,8 @@ public class Clementine {
 
     public final static String DefaultVolumeInc = "10";
 
+    private static final Pattern VERSION_PATTERN = Pattern.compile("(\\d+)\\.(\\d+)");
+
     // Written by the connection/parser thread and read on UI, MediaSession, and
     // receiver threads.
     private volatile String mHostname;
@@ -52,7 +57,7 @@ public class Clementine {
 
     private volatile RepeatMode mRepeatMode = RepeatMode.OFF;
 
-    private volatile ShuffleMode mShuffleMode = RepeatMode.OFF;
+    private volatile ShuffleMode mShuffleMode = ShuffleMode.OFF;
 
     private volatile int mSongPosition;
 
@@ -71,6 +76,26 @@ public class Clementine {
         mCurrentSong = null;
         mVolume = 100;
         mState = State.STOP;
+    }
+
+    // Desktop added RequestUpdatePlaylist.clear_playlist in 1.4; older
+    // servers ignore it and require explicit REMOVE_SONGS indices.
+    public boolean supportsClearPlaylist() {
+        String version = mVersion;
+        if (version == null || version.isEmpty()) {
+            return false;
+        }
+        Matcher matcher = VERSION_PATTERN.matcher(version);
+        if (!matcher.find()) {
+            return false;
+        }
+        try {
+            int major = Integer.parseInt(matcher.group(1));
+            int minor = Integer.parseInt(matcher.group(2));
+            return major > 1 || (major == 1 && minor >= 4);
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     public String getVersion() {
