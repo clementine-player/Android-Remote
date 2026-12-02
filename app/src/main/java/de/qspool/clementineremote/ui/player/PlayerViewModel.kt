@@ -162,7 +162,11 @@ class PlayerViewModel(
     fun stop() = if (playingOnPhone) phone.stop() else send(ClementineMessage.getMessage(MsgType.STOP))
 
     /** Toggles stopping once the current song ends. */
-    fun stopAfterCurrent() = send(ClementineMessage.getMessage(MsgType.STOP_AFTER))
+    fun stopAfterCurrent() {
+        // Ignore Clementine-only controls while following PhonePlayer so paused desktop isn't altered.
+        if (playingOnPhone) return
+        send(ClementineMessage.getMessage(MsgType.STOP_AFTER))
+    }
 
     /** Seeks, and shows the new position at once rather than when Clementine confirms it. */
     fun seekTo(seconds: Int) {
@@ -191,12 +195,14 @@ class PlayerViewModel(
     /** Moves to the next repeat mode, and returns it. */
     fun cycleRepeat(): Clementine.RepeatMode {
         if (playingOnPhone) {
-            phone.cycleRepeat()
-            return when (phone.nowPlaying.value?.repeat) {
+            // Compute the next mode before phone.cycleRepeat(), whose StateFlow update is async.
+            val next = when (phone.nowPlaying.value?.repeat) {
                 Clementine.RepeatMode.OFF -> Clementine.RepeatMode.PLAYLIST
                 Clementine.RepeatMode.PLAYLIST -> Clementine.RepeatMode.TRACK
                 else -> Clementine.RepeatMode.OFF
             }
+            phone.cycleRepeat()
+            return next
         }
         App.Clementine.nextRepeatMode()
         RemoteRepository.refresh()
@@ -206,21 +212,34 @@ class PlayerViewModel(
 
     /** Rates the current song, from 0 to 5 stars, and shows the rating at once. */
     fun rate(stars: Float) {
+        if (playingOnPhone) return
         val song = App.Clementine.currentSong ?: return
-        song.rating = stars / 5
+        // Copy MySong because it lacks an Object.equals override; mutating in place would be dropped by StateFlow.
+        val updated = MySong(song).apply { rating = stars / 5 }
+        App.Clementine.currentSong = updated
+        // Keep asked.song aligned with the copy so pending lyrics lookups stay in Loading.
+        asked.value?.let { if (it.song === song) asked.value = it.copy(song = updated) }
         RemoteRepository.refresh()
         send(ClementineMessageFactory.buildRateTrack(stars / 5))
     }
 
     /** Loves the current song on Last.fm; a song can be loved only once. */
     fun love() {
+        if (playingOnPhone) return
         val song = App.Clementine.currentSong ?: return
         if (!song.isLoved) {
+            // Replace with a copy for StateFlow emission and keep any pending lyrics request aligned.
+            val updated = MySong(song).apply { isLoved = true }
+            App.Clementine.currentSong = updated
+            asked.value?.let { if (it.song === song) asked.value = it.copy(song = updated) }
             send(ClementineMessage.getMessage(MsgType.LOVE))
-            song.isLoved = true
+            RemoteRepository.refresh()
         }
     }
 
     /** Sets Clementine's volume, from 0 to 100. */
-    fun setVolume(percent: Int) = send(ClementineMessageFactory.buildVolumeMessage(percent))
+    fun setVolume(percent: Int) {
+        if (playingOnPhone) return
+        send(ClementineMessageFactory.buildVolumeMessage(percent.coerceIn(0, 100)))
+    }
 }
