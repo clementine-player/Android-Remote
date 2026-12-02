@@ -21,9 +21,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -236,10 +239,21 @@ private fun Page(
     tag: String,
     modifier: Modifier,
 ) {
-    var selection by remember(level) { mutableStateOf(emptySet<Int>()) }
+    // Preserve selection across rotation and drop stale indices if the result page shrinks.
+    var selection by rememberSaveable(
+        level.opened?.url,
+        level.opened?.listTitle,
+        level.items.size,
+        stateSaver = SearchSelectionSaver,
+    ) { mutableStateOf(emptySet()) }
     val selected = level.items.filterIndexed { index, _ -> index in selection }
+    LaunchedEffect(selected.isEmpty(), selection.isEmpty()) {
+        if (selection.isNotEmpty() && selected.isEmpty()) {
+            selection = emptySet()
+        }
+    }
     Column(modifier.fillMaxSize()) {
-        if (selection.isNotEmpty()) {
+        if (selected.isNotEmpty()) {
             BrowseSelectionBar(
                 count = selected.size,
                 onClear = { selection = emptySet() },
@@ -297,7 +311,7 @@ private fun Page(
             level,
             selection,
             onClick = { index, item ->
-                if (selection.isEmpty()) {
+                if (selected.isEmpty()) {
                     onOpen(item)
                 } else {
                     selection = if (index in selection) selection - index else selection + index
@@ -310,6 +324,11 @@ private fun Page(
         )
     }
 }
+
+private val SearchSelectionSaver = listSaver<Set<Int>, Int>(
+    save = { it.toList() },
+    restore = { it.toSet() },
+)
 
 /**
  * [this] as an item to show and open, in [section]: its second line says whose it is, or for the
