@@ -158,7 +158,11 @@ private fun Sections(
         if (top != null && topSection != null) {
             item(key = "top") { Header(stringResource(R.string.search_top_result)) }
             item(key = "topItem") {
-                val item = remember(top) { top.toSongSelectItem(resources, topSection, icon, topMeta = true) }
+                // Include providerIcon in remember() because station icons arrive asynchronously after results.
+                val providerIcon = if (topSection == SearchSection.STATIONS) icon(top.source) else null
+                val item = remember(top, providerIcon) {
+                    top.toSongSelectItem(resources, topSection, icon, topMeta = true)
+                }
                 BrowseRow(
                     topSection.kind, item,
                     onClick = { onOpen(item) },
@@ -180,7 +184,9 @@ private fun Sections(
             val first = shown.take(SHOWN)
             val keys = uniqueKeys(section, first)
             itemsIndexed(first, key = { index, _ -> keys[index] }) { _, result ->
-                val item = remember(result) { result.toSongSelectItem(resources, section, icon) }
+                // Re-resolve when providerIcon arrives so station tiles update from placeholders.
+                val providerIcon = if (section == SearchSection.STATIONS) icon(result.source) else null
+                val item = remember(result, providerIcon) { result.toSongSelectItem(resources, section, icon) }
                 BrowseRow(
                     section.kind, item,
                     onClick = { onOpen(item) },
