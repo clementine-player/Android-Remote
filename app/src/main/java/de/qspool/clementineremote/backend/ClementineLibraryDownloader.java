@@ -24,8 +24,8 @@ import android.database.sqlite.SQLiteException;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import de.qspool.clementineremote.App;
 import de.qspool.clementineremote.SharedPreferencesKeys;
@@ -54,12 +54,13 @@ public class ClementineLibraryDownloader extends
 
     private SharedPreferences mSharedPref;
 
-    private ClementineSimpleConnection mClient = new ClementineSimpleConnection();
+    private final ClementineSimpleConnection mClient = new ClementineSimpleConnection();
 
     private LibraryDatabaseHelper mLibrary;
 
-    private List<OnLibraryDownloadListener> listeners
-            = new ArrayList<>();
+    // Iterated on main-thread callbacks while UI listeners register/unregister concurrently.
+    private final List<OnLibraryDownloadListener> listeners
+            = new CopyOnWriteArrayList<>();
 
     private int mTotalSize;
 
@@ -107,7 +108,8 @@ public class ClementineLibraryDownloader extends
     protected void onProgressUpdate(Long progress) {
         fireOnProgressUpdateListener(progress);
 
-        if (progress == mTotalSize) {
+        // Guard mTotalSize > 0 so a 0-byte/uninitialized state cannot trigger optimize UI.
+        if (mTotalSize > 0 && progress == mTotalSize) {
             fireOnOptimizeLibraryListener();
         }
     }
@@ -136,18 +138,25 @@ public class ClementineLibraryDownloader extends
      * @return true if the connection was established, false if not
      */
     private boolean connect() {
+        // Reject blank hosts and fall back to DefaultPort for unparsable or out-of-range ports before InetSocketAddress throws.
         String ip = mSharedPref.getString(SharedPreferencesKeys.SP_KEY_IP, "");
+        if (ip == null || ip.trim().isEmpty()) {
+            return false;
+        }
         int port;
         try {
-            port = Integer.valueOf(mSharedPref.getString(SharedPreferencesKeys.SP_KEY_PORT,
+            port = Integer.parseInt(mSharedPref.getString(SharedPreferencesKeys.SP_KEY_PORT,
                     String.valueOf(Clementine.DefaultPort)));
+            if (port < 1 || port > 65535) {
+                port = Clementine.DefaultPort;
+            }
         } catch (NumberFormatException e) {
             port = Clementine.DefaultPort;
         }
         int authCode = mSharedPref.getInt(SharedPreferencesKeys.SP_LAST_AUTH_CODE, 0);
 
         return mClient.createConnection(ClementineMessageFactory
-                .buildConnectMessage(ip, port, authCode, false, true));
+                .buildConnectMessage(ip.trim(), port, authCode, false, true));
     }
 
     /**
@@ -209,10 +218,10 @@ public class ClementineLibraryDownloader extends
                 try {
                     // Check if we need to create a new file
                     if (f == null) {
-                        // Check if we have enougth free space
-                        // size times 2, because we optimise the table later and
-                        // need space for that too!
-                        if ((chunk.getSize() * 2) > Utilities.getFreeSpaceExternal()) {
+                        long chunkSize = chunk.getSize();
+                        // Widen to long before doubling so >1 GiB libraries don't overflow 32-bit int;
+                        // size times 2 reserves room for optimizeTable() to build FTS tables alongside songs.
+                        if (chunkSize < 0 || (chunkSize * 2L) > Utilities.getFreeSpaceExternal()) {
                             result = new DownloaderResult(0,
                                     DownloadResult.INSUFFIANT_SPACE);
                             break;
@@ -220,6 +229,9 @@ public class ClementineLibraryDownloader extends
                         // Written beside the library on the phone, which stays
                         // usable until this one is complete.
                         f = mLibrary.getPartialLibraryDb();
+                        if (f.getParentFile() != null) {
+                            f.getParentFile().mkdirs();
+                        }
                         if (f.exists()) {
                             f.delete();
                         }
@@ -268,11 +280,13 @@ public class ClementineLibraryDownloader extends
 
         // Optimize the library received, then put it in place of the old one
         File partial = mLibrary.getPartialLibraryDb();
-        if (result.getResult() == DownloadResult.SUCCESSFUL && partial.exists()) {
+        // Require downloadFinished as well as SUCCESSFUL so truncated exports are never optimized.
+        if (result.getResult() == DownloadResult.SUCCESSFUL && downloadFinished && partial.exists()) {
             try {
                 mLibrary.optimizeTable(partial);
                 File library = mLibrary.getLibraryDb();
                 if (!partial.renameTo(library)) {
+                    // File.renameTo may refuse overwriting an existing file on some filesystems.
                     library.delete();
                     if (!partial.renameTo(library)) {
                         result = new DownloaderResult(0, DownloadResult.ERROR);
