@@ -105,9 +105,12 @@ public class DownloaderResult extends ClementineElement {
                 return R.string.download_noti_complete;
             case CANCELLED:
                 return R.string.download_noti_canceled;
+            case ERROR:
+                return R.string.download_noti_error;
         }
 
-        return -1;
+        // Fall back to a valid string resource rather than -1, which crashes Resources.getString().
+        return R.string.download_noti_error;
     }
 
 }
