@@ -203,4 +203,23 @@ public class ClementinePbParserTest {
                 ClementineMessageFactory.buildRepeat().getMessage().toByteArray());
         assertEquals(RepeatMode.Repeat_Intro, intro.getRepeat().getRepeatMode());
     }
+
+    @Test
+    public void playlistsPreserveCachedSongsForUnchangedNonActivePlaylists() {
+        parse(message(MsgType.PLAYLISTS).setResponsePlaylists(ResponsePlaylists.newBuilder()
+                .addPlaylist(Playlist.newBuilder().setId(1).setName("One").setItemCount(2))
+                .addPlaylist(Playlist.newBuilder().setId(2).setName("Two").setItemCount(1).setActive(true))));
+        List<MySong> cachedOne = Arrays.asList(new MySong(), new MySong());
+        List<MySong> cachedTwo = Arrays.asList(new MySong());
+        App.Clementine.getPlaylistManager().playlistSongsDownloaded(1, cachedOne);
+        App.Clementine.getPlaylistManager().playlistSongsDownloaded(2, cachedTwo);
+
+        parse(message(MsgType.PLAYLISTS).setResponsePlaylists(ResponsePlaylists.newBuilder()
+                .addPlaylist(Playlist.newBuilder().setId(1).setName("One").setItemCount(2))
+                .addPlaylist(Playlist.newBuilder().setId(2).setName("Two").setItemCount(1).setActive(true))));
+
+        assertEquals(2, App.Clementine.getPlaylistManager().getPlaylist(1).getPlaylistSongs().size());
+        // Active playlist must drop cached songs so fresh PLAYLIST_SONGS repopulate even when length matches.
+        assertEquals(0, App.Clementine.getPlaylistManager().getPlaylist(2).getPlaylistSongs().size());
+    }
 }
