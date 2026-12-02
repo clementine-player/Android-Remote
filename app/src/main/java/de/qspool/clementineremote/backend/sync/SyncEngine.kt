@@ -99,10 +99,14 @@ class SyncEngine(
     private fun syncRule(connection: SyncConnection, rule: SyncRule): RuleResult {
         val manifest = connection.manifest(request(rule))
         when (manifest.state) {
+            SyncManifestState.SYNC_MANIFEST_STATE_UNSPECIFIED,
+            SyncManifestState.SYNC_MANIFEST_STATE_READY -> {}
             SyncManifestState.SYNC_MANIFEST_STATE_NEEDS_SETUP ->
                 return RuleResult.NeedsSetup(manifest.message)
             SyncManifestState.SYNC_MANIFEST_STATE_GONE -> return RuleResult.Gone
-            else -> {}
+            // Never treat unknown/error states as READY, or an empty itemsList would wipe rule_items.
+            else ->
+                throw IOException("Unsupported manifest state ${manifest.state}")
         }
 
         // A playlist can have a song more than once; the phone keeps it once, where it first comes.
