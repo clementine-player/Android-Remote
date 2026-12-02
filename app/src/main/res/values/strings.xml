@@ -91,6 +91,8 @@
     <string name="player_details">Lyrics and details</string>
     <string name="player_download_song">Download song</string>
     <string name="player_volume_level">Clementine volume, %1$d%%</string>
+    <!-- Accessibility label for the volume slider when playing on the phone. %1$d is the percentage, 0 to 100. -->
+    <string name="player_phone_volume_level">Phone volume, %1$d%%</string>
     <string name="player_volume_up">Volume up</string>
     <string name="player_volume_down">Volume down</string>
     <string name="details_tab">Details</string>
