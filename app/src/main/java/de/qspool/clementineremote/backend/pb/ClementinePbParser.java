@@ -158,17 +158,20 @@ public class ClementinePbParser {
      * @param responseLyrics The protocolbuffer message with the lyrics
      */
     private void parseLyrics(ResponseLyrics responseLyrics) {
-        // Read all lyric providers
+        MySong currentSong = App.Clementine.getCurrentSong();
+        if (currentSong == null) {
+            return;
+        }
+        // Read all lyric providers atomically, replacing any previous lyrics
+        List<LyricsProvider> providers = new ArrayList<>();
         for (Lyric lyric : responseLyrics.getLyricsList()) {
-            // Save them into the structure
             LyricsProvider provider = new LyricsProvider();
             provider.setId(lyric.getId());
             provider.setTitle(lyric.getTitle());
             provider.setContent(lyric.getContent());
-
-            // And save them into the song
-            App.Clementine.getCurrentSong().getLyricsProvider().add(provider);
+            providers.add(provider);
         }
+        currentSong.setLyricsProvider(providers);
     }
 
     /**
