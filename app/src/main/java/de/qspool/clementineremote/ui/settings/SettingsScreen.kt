@@ -234,11 +234,11 @@ private fun ConnectionSettings(store: PreferenceStore) {
     }
 }
 
-/** Asks for Clementine's port, which has to be one a user's program can listen on. */
+/** Asks for Clementine's port, in the valid TCP port range 1..65535. */
 @Composable
 private fun PortDialog(port: String, onDismiss: () -> Unit, onPort: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(port) }
-    val valid = text.toIntOrNull() in 1024..65535
+    val valid = text.toIntOrNull() in 1..65535
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pref_port_title)) },
