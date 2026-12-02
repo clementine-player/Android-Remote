@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.backend.Clementine
 import de.qspool.clementineremote.backend.RemoteRepository
@@ -210,5 +211,23 @@ class AppShellTest {
         compose.waitForIdle()
 
         assertEquals(listOf("disconnect"), done)
+    }
+
+    @Test
+    fun filterTextSurvivesTabSwitchesAndClearsOnClose() {
+        compose.onNodeWithTag("btnFilter").performClick()
+        compose.onNodeWithTag("filterField").performTextInput("debussy")
+        assertEquals("debussy", shell.queueFilterText)
+
+        compose.onNodeWithTag("navLibrary").performClick()
+        compose.onNodeWithTag("btnFilter").performClick()
+        compose.onNodeWithTag("filterField").performTextInput("chopin")
+        assertEquals("chopin", shell.libraryFilterText)
+
+        compose.onNodeWithTag("navQueue").performClick()
+        compose.onNodeWithTag("filterField").assertTextEquals("debussy")
+        compose.onNodeWithTag("btnFilterClose").performClick()
+        compose.onNodeWithTag("filterField").assertDoesNotExist()
+        assertEquals("", shell.queueFilterText)
     }
 }
