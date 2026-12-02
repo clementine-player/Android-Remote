@@ -28,7 +28,7 @@ public class Clementine {
 
     public static enum State {PLAY, PAUSE, STOP}
 
-    public static enum RepeatMode {OFF, TRACK, ALBUM, PLAYLIST}
+    public static enum RepeatMode {OFF, TRACK, ALBUM, PLAYLIST, ONE_BY_ONE, INTRO}
 
     public static enum ShuffleMode {OFF, ALL, INSIDE_ALBUM, ALBUMS}
 
@@ -124,7 +124,10 @@ public class Clementine {
             case ALBUM:
                 mRepeatMode = RepeatMode.PLAYLIST;
                 break;
+            // PLAYLIST, and Desktop-only One-by-one / Intro, all cycle to OFF.
             case PLAYLIST:
+            case ONE_BY_ONE:
+            case INTRO:
                 mRepeatMode = RepeatMode.OFF;
                 break;
         }
