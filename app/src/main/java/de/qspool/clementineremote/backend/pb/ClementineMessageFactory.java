@@ -202,6 +202,13 @@ public class ClementineMessageFactory {
             case PLAYLIST:
                 repeat.setRepeatMode(ClementineRemoteProtocolBuffer.RepeatMode.Repeat_Playlist);
                 break;
+            // Preserve Desktop-only repeat modes when round-tripping current state.
+            case ONE_BY_ONE:
+                repeat.setRepeatMode(ClementineRemoteProtocolBuffer.RepeatMode.Repeat_OneByOne);
+                break;
+            case INTRO:
+                repeat.setRepeatMode(ClementineRemoteProtocolBuffer.RepeatMode.Repeat_Intro);
+                break;
         }
         msg.setRepeat(repeat);
 

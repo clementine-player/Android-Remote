@@ -321,6 +321,12 @@ public class ClementinePbParser {
             case Repeat_Playlist:
                 App.Clementine.setRepeatMode(RepeatMode.PLAYLIST);
                 break;
+            case Repeat_OneByOne:
+                App.Clementine.setRepeatMode(RepeatMode.ONE_BY_ONE);
+                break;
+            case Repeat_Intro:
+                App.Clementine.setRepeatMode(RepeatMode.INTRO);
+                break;
             default:
                 break;
         }

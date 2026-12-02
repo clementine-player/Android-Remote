@@ -186,4 +186,21 @@ public class ClementinePbParserTest {
         assertEquals(ShuffleMode.Shuffle_InsideAlbum, shuffle.getShuffle().getShuffleMode());
         assertEquals(RepeatMode.Repeat_Track, repeat.getRepeat().getRepeatMode());
     }
+
+    @Test
+    public void repeatOneByOneAndIntroRoundTrip() throws Exception {
+        parse(message(MsgType.REPEAT)
+                .setRepeat(Repeat.newBuilder().setRepeatMode(RepeatMode.Repeat_OneByOne)));
+        assertEquals(Clementine.RepeatMode.ONE_BY_ONE, App.Clementine.getRepeatMode());
+        Message oneByOne = Message.parseFrom(
+                ClementineMessageFactory.buildRepeat().getMessage().toByteArray());
+        assertEquals(RepeatMode.Repeat_OneByOne, oneByOne.getRepeat().getRepeatMode());
+
+        parse(message(MsgType.REPEAT)
+                .setRepeat(Repeat.newBuilder().setRepeatMode(RepeatMode.Repeat_Intro)));
+        assertEquals(Clementine.RepeatMode.INTRO, App.Clementine.getRepeatMode());
+        Message intro = Message.parseFrom(
+                ClementineMessageFactory.buildRepeat().getMessage().toByteArray());
+        assertEquals(RepeatMode.Repeat_Intro, intro.getRepeat().getRepeatMode());
+    }
 }
