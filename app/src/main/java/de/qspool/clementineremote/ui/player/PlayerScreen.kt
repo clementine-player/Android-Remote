@@ -38,6 +38,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -549,40 +550,26 @@ private fun SongInfo(song: MySong?, align: TextAlign, modifier: Modifier = Modif
 @Composable
 private fun SeekBar(nowPlaying: NowPlaying, onSeek: (Int) -> Unit, modifier: Modifier) {
     val song = nowPlaying.song
-    val length = song?.length ?: 0
+    // Streams report length == -1, which would throw in coerceIn(0f, maxSeconds); clamp to 0.
+    val length = (song?.length ?: 0).coerceAtLeast(0)
     val position = rememberSongPosition(nowPlaying)
     // While dragging, the thumb follows the finger; Clementine is told on release.
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    val seconds = position.seconds
-    // The time shown ticks over with each whole second, as a clock does.
-    val shown = dragging?.roundToInt() ?: seconds.toInt()
+    // Key on (song, length > 0) so a drag never sticks across track changes.
+    var dragging by remember(song, length > 0) { mutableStateOf<Float?>(null) }
 
     // Positions read left to right in every language.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(modifier.fillMaxWidth()) {
-            Slider(
-                value = (dragging ?: seconds).coerceIn(0f, length.toFloat()),
-                onValueChange = { dragging = it },
-                onValueChangeFinished = {
-                    dragging?.let {
-                        position.seek(it.roundToInt())
-                        onSeek(it.roundToInt())
-                    }
-                    dragging = null
-                },
-                valueRange = 0f..length.coerceAtLeast(1).toFloat(),
-                enabled = length > 0,
-                modifier = Modifier.fillMaxWidth().testTag("sbPosition"),
+            SeekSlider(
+                position = position,
+                length = length,
+                dragging = dragging,
+                onDragging = { dragging = it },
+                onSeek = onSeek,
             )
             if (song != null) {
                 Row(Modifier.fillMaxWidth()) {
-                    val stream = if (song.isLocal) "" else stringResource(R.string.player_stream) + " "
-                    Text(
-                        stream + Utilities.PrettyTime(shown),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.testTag("tvPosition"),
-                    )
+                    PositionText(position, dragging, song.isLocal)
                     Spacer(Modifier.weight(1f))
                     if (length > 0) {
                         Text(
@@ -596,6 +583,48 @@ private fun SeekBar(nowPlaying: NowPlaying, onSeek: (Int) -> Unit, modifier: Mod
             }
         }
     }
+}
+
+// Isolated from SeekBar so 60-120fps position.seconds reads only recompose the Slider.
+@Composable
+private fun SeekSlider(
+    position: SongPosition,
+    length: Int,
+    dragging: Float?,
+    onDragging: (Float?) -> Unit,
+    onSeek: (Int) -> Unit,
+) {
+    val maxSeconds = length.toFloat()
+    Slider(
+        value = (dragging ?: position.seconds).coerceIn(0f, maxSeconds),
+        onValueChange = onDragging,
+        onValueChangeFinished = {
+            dragging?.let {
+                val target = it.roundToInt().coerceIn(0, length)
+                position.seek(target)
+                onSeek(target)
+            }
+            onDragging(null)
+        },
+        valueRange = 0f..length.coerceAtLeast(1).toFloat(),
+        enabled = length > 0,
+        modifier = Modifier.fillMaxWidth().testTag("sbPosition"),
+    )
+}
+
+@Composable
+private fun PositionText(position: SongPosition, dragging: Float?, isLocal: Boolean) {
+    // derivedStateOf ensures the label only recomposes when the whole second changes (1 Hz).
+    val shown by remember(position, dragging) {
+        derivedStateOf { dragging?.roundToInt() ?: position.seconds.toInt() }
+    }
+    val stream = if (isLocal) "" else stringResource(R.string.player_stream) + " "
+    Text(
+        stream + Utilities.PrettyTime(shown.coerceAtLeast(0)),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testTag("tvPosition"),
+    )
 }
 
 @Composable
