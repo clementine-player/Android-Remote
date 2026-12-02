@@ -20,6 +20,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.UUID
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** An opened HTTP response stream for a synced song, with optional partial/ETag state. */
 data class OpenedSyncStream(
@@ -91,7 +93,16 @@ class SyncEngine(
     private val now: () -> Long = System::currentTimeMillis,
     private val onProgress: (ruleId: Long, done: Int, total: Int) -> Unit = { _, _, _ -> },
     private val stopped: () -> Boolean = { false },
+    private val isRuleStopped: (Long, String) -> Boolean = { _, _ -> false },
 ) {
+
+    // Track the active (id, sourceId) across threads so copy() aborts mid-transfer if
+    // Syncer.remove() deletes that rule, without matching a reused SQLite rowid.
+    @Volatile
+    private var activeRuleId: Long = -1L
+
+    @Volatile
+    private var activeRuleSourceId: String = ""
 
     fun sync(connection: SyncConnection): SyncResult {
         // Drop expired or 0-byte staging files while preserving recent resumable .part files.
@@ -110,10 +121,13 @@ class SyncEngine(
         val results = LinkedHashMap<Long, RuleResult>()
         for (rule in store.rules(serverId)) {
             if (stopped()) break
+            if (isRuleStopped(rule.id, rule.sourceId)) continue
             // A rule kept as it is has its songs once it has synced. The other policies refresh
             // on every sync for now; intervals and listening come later.
             if (rule.refreshPolicy == RefreshPolicy.NEVER && rule.lastSyncedAt > 0) continue
             results[rule.id] = try {
+                activeRuleId = rule.id
+                activeRuleSourceId = rule.sourceId
                 syncRule(connection, rule)
             } catch (e: IOException) {
                 Log.w(TAG, "Couldn't sync \"${rule.title}\"", e)
@@ -150,8 +164,8 @@ class SyncEngine(
         val keys = ArrayList<String>()
         try {
             for ((item, have, changed) in wanted) {
+                if (stopped() || isRuleStopped(rule.id, rule.sourceId)) throw IOException("The sync was stopped")
                 if (changed) {
-                    if (stopped()) throw IOException("The sync was stopped")
                     download(connection, rule.serverId, item, have)
                     downloaded++
                     onProgress(rule.id, downloaded, total)
@@ -162,14 +176,27 @@ class SyncEngine(
                 keys += item.itemKey
             }
         } catch (e: IOException) {
+            if (isRuleStopped(rule.id, rule.sourceId)) {
+                return RuleResult.Gone
+            }
             // Keep the songs downloaded so far as well as those it had, so a sync cut short
-            // carries on next time rather than starting again.
-            val had = store.ruleItems(rule.id).map { it.itemKey }
-            store.setRuleItems(rule.id, rule.serverId, (had + keys).distinct())
+            // carries on next time rather than starting again. Source-checked writes prevent a
+            // concurrently removed rule from modifying a new rule that reused its SQLite rowid.
+            if (!store.mergeRuleItemsIfSource(rule.id, rule.sourceId, rule.serverId, keys)) {
+                return RuleResult.Gone
+            }
             throw e
+        } finally {
+            activeRuleId = -1L
+            activeRuleSourceId = ""
         }
-        store.setRuleItems(rule.id, rule.serverId, keys)
-        store.updateRule(rule.copy(lastSyncedAt = now()))
+        // Reject finalizing rule_items if the rule was removed (or replaced at the same rowid)
+        // during the download loop.
+        if (isRuleStopped(rule.id, rule.sourceId) ||
+            !store.setRuleItemsIfSource(rule.id, rule.sourceId, rule.serverId, keys, now())
+        ) {
+            return RuleResult.Gone
+        }
         return RuleResult.Synced(keys.size, downloaded, manifest.skipped)
     }
 
@@ -185,6 +212,14 @@ class SyncEngine(
 
     /** Downloads [item], replacing the older version [have] if there is one. */
     private fun download(connection: SyncConnection, serverId: String, item: SyncItem, have: SyncedItem?) {
+        // Snapshot both volatile fields together so a concurrent finally clear can't tear them.
+        val transferStopped = {
+            val id = activeRuleId
+            val sourceId = activeRuleSourceId
+            stopped() || (id >= 0L && isRuleStopped(id, sourceId))
+        }
+        if (transferStopped()) throw IOException("The sync was stopped")
+
         // Fail before opening HTTP streams or staging space when destination already lacks room.
         val destFree = storage.freeSpace()
         if (destFree >= 0L && item.sizeBytes > 0L && destFree < item.sizeBytes) {
@@ -223,7 +258,7 @@ class SyncEngine(
                 opened.stream.use { input ->
                     // Append only when the server returned 206 at our offset; 200/416 retries start at 0.
                     FileOutputStream(partialFile, opened.partial && resumeOffset > 0).use { out ->
-                        copy(input, out, timing)
+                        copy(input, out, timing, transferStopped)
                     }
                 }
                 timing.phase("copied")
@@ -286,7 +321,7 @@ class SyncEngine(
             timing.phase("created")
             try {
                 opened.stream.use { input ->
-                    copy(input, pending.outputStream, timing)
+                    copy(input, pending.outputStream, timing, transferStopped)
                 }
                 timing.phase("copied")
                 pending.commit().also { timing.phase("committed") }
@@ -435,12 +470,15 @@ class SyncEngine(
 /** The key of the cover Clementine sent with the song, or null if it sent none. */
 private fun SyncItem.artKey(): String? = if (hasArt() && art.key.isNotEmpty()) art.key else null
 
-/** Copies [input] to [output], timing the reads (the network) and the writes (MediaStore). */
-private fun copy(input: InputStream, output: OutputStream, timing: DownloadTiming) {
+/** Copies [input] to [output], timing the reads (the network) and the writes (storage). */
+private fun copy(input: InputStream, output: OutputStream, timing: DownloadTiming, stopped: () -> Boolean) {
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
     while (true) {
+        if (stopped()) throw IOException("The sync was stopped")
         val read = timing.reading { input.read(buffer) }
         if (read < 0) return
+        // Re-check after blocking read() so cancellation aborts before writing more bytes.
+        if (stopped()) throw IOException("The sync was stopped")
         timing.writing { output.write(buffer, 0, read) }
         timing.copied(read)
     }
@@ -505,19 +543,77 @@ private const val STALE_PARTIAL_AGE_MS = 7L * 24 * 60 * 60 * 1000L
 /** Deletes [serverId]'s songs that no rule wants, as after a rule is removed. Returns how many. */
 @WorkerThread
 fun removeUnwanted(store: SyncStore, serverId: String, delete: (Uri) -> Unit): Int {
+    val items = store.unwantedItems(serverId)
+    deleteItemUris(items, delete)
     var removed = 0
-    for (item in store.unwantedItems(serverId)) {
+    for (item in items) {
+        removed += store.removeItemIfUnwanted(serverId, item.itemKey)
+    }
+    deleteArtPaths(pruneUnusedArt(store))
+    return removed
+}
+
+/**
+ * Deletes unwanted synced songs and newly unused covers for [serverIds] without holding [storeMutex]
+ * across file/MediaStore I/O.
+ *
+ * Callers must hold `Syncer.syncMutex` so no sync adds rule references concurrently; the
+ * snapshot-to-delete window relies on keeping rules/items un-pinned while outside a sync
+ * (`removeItemIfUnwanted` re-checks rule references and `pinned` before deleting rows).
+ */
+suspend fun removeUnwantedOutsideLock(
+    store: SyncStore,
+    storeMutex: Mutex,
+    serverIds: Collection<String>,
+    delete: (Uri) -> Unit,
+    onServerSnapshotted: (String) -> Unit = {},
+    onFinishedLocked: () -> Unit = {},
+): Int {
+    if (serverIds.isEmpty()) return 0
+    val itemsToDelete = storeMutex.withLock {
+        serverIds.map { serverId ->
+            onServerSnapshotted(serverId)
+            serverId to store.unwantedItems(serverId)
+        }
+    }
+    for ((_, items) in itemsToDelete) {
+        deleteItemUris(items, delete)
+    }
+    var removed = 0
+    val artPaths = storeMutex.withLock {
+        for ((serverId, items) in itemsToDelete) {
+            for (item in items) {
+                removed += store.removeItemIfUnwanted(serverId, item.itemKey)
+            }
+        }
+        val unusedPaths = pruneUnusedArt(store)
+        onFinishedLocked()
+        unusedPaths
+    }
+    deleteArtPaths(artPaths)
+    return removed
+}
+
+private fun deleteItemUris(items: List<SyncedItem>, delete: (Uri) -> Unit) {
+    for (item in items) {
         try {
             delete(Uri.parse(item.uri))
-        } catch (e: RuntimeException) {
+        } catch (_: RuntimeException) {
             // Already gone, say if the user deleted it: forget it all the same.
         }
-        store.removeItem(serverId, item.itemKey)
-        removed++
     }
-    for (art in store.unusedArt()) {
-        Uri.parse(art.uri).path?.let { File(it).delete() }
+}
+
+private fun pruneUnusedArt(store: SyncStore): List<String> {
+    val unused = store.unusedArt()
+    for (art in unused) {
         store.removeArt(art.artKey)
     }
-    return removed
+    return unused.mapNotNull { Uri.parse(it.uri).path }
+}
+
+private fun deleteArtPaths(paths: List<String>) {
+    for (path in paths) {
+        File(path).delete()
+    }
 }

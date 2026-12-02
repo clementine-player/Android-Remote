@@ -516,6 +516,46 @@ class SyncEngineTest {
         assertFalse(partialDir.listFiles().orEmpty().any())
     }
 
+    @Test
+    fun stoppedRuleDoesNotWriteOrReuseReplacedRowId() {
+        val originalId = rule("playlist/original")
+        manifest("playlist/original", song("a"), song("b"))
+        // Simulate deleting originalId and a new rule taking the same SQLite rowid mid-download.
+        var cancelled = false
+        var reusedId = -1L
+        val cancelingConnection = object : SyncConnection by clementine {
+            override fun open(path: String, offset: Long, ifRange: String?): OpenedSyncStream {
+                if (path.startsWith("/d/") && !cancelled) {
+                    cancelled = true
+                    store.removeRule(originalId)
+                    reusedId = store.addRule(
+                        SyncRule(
+                            serverId = SERVER,
+                            sourceId = "playlist/new",
+                            title = "New",
+                            kind = SyncSourceKind.SYNC_SOURCE_KIND_PLAYLIST,
+                            refreshPolicy = RefreshPolicy.ON_CONNECT,
+                        )
+                    )
+                }
+                return super.open(path, offset, ifRange)
+            }
+        }
+        val stoppedEngine = SyncEngine(
+            store, storage, covers.root, storage::delete,
+            listOf(AudioFormat.newBuilder().setMimeType("audio/flac").build()),
+            now = { 1_700_000_000_000 },
+            isRuleStopped = { id, sourceId ->
+                cancelled && id == originalId && sourceId == "playlist/original"
+            },
+        )
+        val result = stoppedEngine.sync(cancelingConnection)
+        assertEquals(originalId, reusedId)
+        assertEquals(RuleResult.Gone, result.rules[originalId])
+        assertTrue(store.ruleItems(originalId).isEmpty())
+        assertEquals(listOf("/d/token/a-1"), clementine.opened)
+    }
+
     private companion object {
         const val SERVER = "4f1c2d6e-8a0b-4c8e-9b7a-2e3f5d6c7b8a"
     }
