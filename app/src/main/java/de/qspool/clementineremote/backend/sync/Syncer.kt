@@ -179,17 +179,20 @@ object Syncer {
             return
         }
         val conn = connection ?: App.ClementineConnection ?: return
+        again = false
         job = scope.launch {
-            do {
-                synchronized(this@Syncer) { again = false }
+            var currentConn: ClementinePlayerConnection? = conn
+            while (true) {
+                // Re-read syncing state and active connection each pass in case a reconnect happened.
                 val syncing = RemoteRepository.syncing.value
-                if (syncing.available) {
+                val activeConn = currentConn ?: App.ClementineConnection
+                if (syncing.available && activeConn != null) {
                     runOnce(
                         ClementineSyncConnection(
                             syncing.serverId,
                             RemoteRepository::send,
                             RemoteRepository.syncManifests,
-                            conn::getServerAddress,
+                            activeConn::getServerAddress,
                             isConnected = {
                                 val status = RemoteRepository.connection.value
                                 status == ConnectionStatus.CONNECTED || status == ConnectionStatus.RECONNECTED
@@ -200,7 +203,17 @@ object Syncer {
                         )
                     )
                 }
-            } while (synchronized(this@Syncer) { again })
+                // Check again and clear job under the Syncer lock so a concurrent syncNow() cannot
+                // set again = true after we decide to exit and lose its wakeup.
+                synchronized(this@Syncer) {
+                    if (!again) {
+                        job = null
+                        return@launch
+                    }
+                    again = false
+                    currentConn = App.ClementineConnection
+                }
+            }
         }
     }
 
@@ -213,9 +226,15 @@ object Syncer {
         val started = synchronized(this) {
             if (job?.isActive == true) return false
             again = false
-            scope.launch { runOnce(connection, stopped) }.also { job = it }
+            scope.launch {
+                runOnce(connection, stopped)
+                synchronized(this@Syncer) {
+                    job = null
+                }
+            }.also { job = it }
         }
         started.join()
+        // If syncNow() arrived while the background sync held job, start the deferred sync now.
         if (synchronized(this) { again }) syncNow()
         return true
     }
