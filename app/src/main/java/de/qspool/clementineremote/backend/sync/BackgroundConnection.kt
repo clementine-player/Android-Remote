@@ -40,8 +40,9 @@ internal class BackgroundConnection private constructor(
     private class Connection : ClementineSimpleConnection() {
         @Synchronized
         fun close() {
-            // Without streams, it never connected.
-            if (mOut != null && !mSocket.isClosed) closeSocket()
+            // Unconditionally close even if mOut is still null: createConnection() may have opened
+            // mSocket before failing or timing out.
+            closeSocket()
         }
     }
 
@@ -68,7 +69,9 @@ internal class BackgroundConnection private constructor(
             val info = CompletableDeferred<ResponseClementineInfo?>()
             thread(name = "BackgroundConnection", isDaemon = true) {
                 while (connection.isConnected) {
-                    val message = connection.getProtoc(READ_TIMEOUT_MS)
+                    // Use readRawProtoc so background INFO/PLAYLISTS frames never run through
+                    // ClementinePbParser and clobber global App.Clementine or PlaylistManager state.
+                    val message = connection.readRawProtoc(READ_TIMEOUT_MS)
                     if (message.isErrorMessage) {
                         if (message.errorMessage == ErrorMessage.TIMEOUT) continue
                         break
