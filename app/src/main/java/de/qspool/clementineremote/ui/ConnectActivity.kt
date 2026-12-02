@@ -117,8 +117,13 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     /** Pending bind waiting for [ClementineService], unbound if the activity goes away first. */
     private var pendingServiceConnection: ServiceConnection? = null
 
+    /** `(host, port)` that already failed during this auto-connect pass, to avoid silent loops. */
+    private var failedAutoConnectTarget: Pair<String, Int>? = null
+
     // Reusable Runnable references so handler.removeCallbacks() cancels pending delayed retries.
     private val autoConnectRunnable = Runnable { autoConnect() }
+
+    private val retryDiscoveryRunnable = Runnable { autoConnect(state.servers.value) }
 
 
     /** The network name of the Clementine being connected to, if it was picked from the network. */
@@ -223,6 +228,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(autoConnectRunnable)
+        handler.removeCallbacks(retryDiscoveryRunnable)
         stopDiscovery()
     }
 
@@ -511,6 +517,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     /** Connected to Clementine: open the player. */
     fun showPlayerDialog() {
         autoConnectName = null
+        failedAutoConnectTarget = null
         stopDiscovery()
         @Suppress("DEPRECATION")
         startActivityForResult(
@@ -526,12 +533,18 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         if (isFinishing || canceled) {
             return
         }
-        if (autoConnectName != null) {
+        // Only wait for mDNS discovery when local-network searching is actually active; otherwise
+        // fail immediately so a denied local-network permission shows its explanation dialog.
+        if (autoConnectName != null && state.searching.value) {
+            failedAutoConnectTarget = state.host.value to port()
             // Not at its saved address: look for it on the network by name instead. Delayed, so
             // the service has time to stop.
-            handler.postDelayed({ autoConnect(state.servers.value) }, AUTO_CONNECT_DELAY_MILLIS)
+            handler.removeCallbacks(retryDiscoveryRunnable)
+            handler.postDelayed(retryDiscoveryRunnable, AUTO_CONNECT_DELAY_MILLIS)
             return
         }
+        autoConnectName = null
+        failedAutoConnectTarget = null
         @Suppress("DEPRECATION")
         val ip = applicationContext.getSystemService(WifiManager::class.java).connectionInfo.ipAddress
         val message = when {
@@ -562,6 +575,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         if (!clementineMessage.isErrorMessage) {
             // Clementine answered, so it was found.
             autoConnectName = null
+            failedAutoConnectTarget = null
             val reason = clementineMessage.message.responseDisconnect.reasonDisconnect
             if (reason == ReasonDisconnect.Wrong_Auth_Code || reason == ReasonDisconnect.Not_Authenticated) {
                 state.showDialog(ConnectDialog.AuthCode)
@@ -618,6 +632,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         ) {
             return
         }
+        failedAutoConnectTarget = null
         val name = preferences.getString(SharedPreferencesKeys.SP_KEY_NAME, null)?.ifEmpty { null }
         state.setHost(ip)
         serverName = name
@@ -637,9 +652,17 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
             return
         }
         if (state.isConnecting) {
-            if (server.host != state.host.value) {
+            // Check both host and port because Clementine may have restarted on a new port at the same IP.
+            if (server.host != state.host.value || server.port != port()) {
                 App.ClementineConnection?.abortConnecting()
             }
+            return
+        }
+        // Avoid retrying if mDNS resolved the exact (host, port) that just failed this pass.
+        if (failedAutoConnectTarget == (server.host to server.port)) {
+            autoConnectName = null
+            failedAutoConnectTarget = null
+            noConnection()
             return
         }
         onServer(server)
