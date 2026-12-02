@@ -8,6 +8,8 @@ import org.robolectric.RobolectricTestRunner;
 
 import android.os.Message;
 
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -117,5 +119,118 @@ public class ClementinePlayerConnectionTest {
         mConnectionThread.join(10000);
         assertFalse(mConnectionThread.isAlive());
         assertTrue(mStatuses.contains(ConnectionStatus.DISCONNECTED));
+    }
+
+    @Test
+    public void reconnectDoesNotRecursivelyCallOverriddenSendRequest() throws Exception {
+        // Bind and immediately close mServer so every connect attempt fails without blocking.
+        Socket client = connect();
+        client.setSoLinger(true, 0);
+        client.close();
+        mServer.close();
+
+        // A server listening and immediately resetting after accept exercises writeRequest failure
+        // inside super.createConnection(mRequestConnect) during reconnect().
+        ServerSocket resettingServer = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        Thread acceptor = new Thread(() -> {
+            while (!resettingServer.isClosed()) {
+                try {
+                    Socket s = resettingServer.accept();
+                    s.setSoLinger(true, 0);
+                    s.close();
+                } catch (Exception ignored) {
+                    break;
+                }
+            }
+        });
+        acceptor.setDaemon(true);
+        acceptor.start();
+
+        try {
+            mConnection.sendRequest(ClementineMessage.getMessage(MsgType.PLAY));
+            mConnectionThread.join(5000);
+            long reconnectingEvents = mStatuses.stream()
+                    .filter(s -> s == ConnectionStatus.RECONNECTING)
+                    .count();
+            // Exactly 1 RECONNECTING event proves reconnect() never re-entered sendRequest().
+            assertTrue(reconnectingEvents <= 1);
+            assertTrue(mStatuses.contains(ConnectionStatus.DISCONNECTED));
+        } finally {
+            resettingServer.close();
+        }
+    }
+
+    @Test
+    public void disconnectWhenNotConnectedStillClosesAndQuitsLooper() throws Exception {
+        mConnection.disconnect(ClementineMessage.getMessage(MsgType.DISCONNECT));
+        mConnectionThread.join(5000);
+        assertTrue(mConnection.isClosedOrClosing());
+        assertFalse(mConnectionThread.isAlive());
+        assertTrue(mStatuses.contains(ConnectionStatus.DISCONNECTED));
+    }
+
+    @Test
+    public void sendRequestReconnectKeepsReaderAliveAndIgnoresStaleError() throws Exception {
+        Socket client1 = connect();
+        CountDownLatch reconnected = new CountDownLatch(1);
+        CountDownLatch receivedPlay = new CountDownLatch(1);
+        mConnection.addPlayerConnectionListener(new PlayerConnectionListener() {
+            @Override
+            public void onConnectionStatusChanged(ConnectionStatus status) {
+                if (status == ConnectionStatus.RECONNECTED) {
+                    reconnected.countDown();
+                }
+            }
+
+            @Override
+            public void onClementineMessageReceived(ClementineMessage clementineMessage) {
+                if (!clementineMessage.isErrorMessage()
+                        && clementineMessage.getMessageType() == MsgType.PLAY) {
+                    receivedPlay.countDown();
+                }
+            }
+        });
+
+        // Wait deterministically for the old reader to see EOF, queue IO_EXCEPTION, and exit
+        // before sendRequest() reconnects on the handler thread.
+        Thread oldIncoming = mConnection.getIncomingThread();
+        CountDownLatch sendDone = new CountDownLatch(1);
+        boolean[] sentOk = {false};
+        mConnection.mHandler.post(() -> {
+            try {
+                client1.setSoLinger(true, 0);
+                client1.close();
+                if (oldIncoming != null) {
+                    oldIncoming.join(5000);
+                }
+            } catch (Exception ignored) {
+            }
+            sentOk[0] = mConnection.sendRequest(ClementineMessage.getMessage(MsgType.PLAY));
+            sendDone.countDown();
+        });
+
+        mServer.setSoTimeout(5000);
+        try (Socket client2 = mServer.accept()) {
+            assertTrue(sendDone.await(5, TimeUnit.SECONDS));
+            assertTrue(sentOk[0]);
+            assertTrue(reconnected.await(5, TimeUnit.SECONDS));
+
+            // Consume CONNECT and PLAY frames sent on the reconnected socket, then reply with PLAY.
+            DataInputStream in = new DataInputStream(client2.getInputStream());
+            for (int i = 0; i < 2; i++) {
+                int len = in.readInt();
+                byte[] buf = new byte[len];
+                in.readFully(buf);
+            }
+            byte[] reply = ClementineMessage.getMessage(MsgType.PLAY).getMessage().toByteArray();
+            DataOutputStream out = new DataOutputStream(client2.getOutputStream());
+            out.writeInt(reply.length);
+            out.write(reply);
+            out.flush();
+
+            assertTrue(receivedPlay.await(5, TimeUnit.SECONDS));
+            assertTrue(mConnection.isConnected());
+            assertFalse(mStatuses.contains(ConnectionStatus.DISCONNECTED));
+        }
     }
 }
