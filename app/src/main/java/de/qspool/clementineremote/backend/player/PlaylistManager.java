@@ -223,12 +223,35 @@ public class PlaylistManager {
     }
 
     public void clearPlaylist(int id) {
-        Message msg = Message.obtain();
-        msg.obj = ClementineMessageFactory.buildRemoveMultipleSongsFromPlaylist(id,
-                mPlaylists.get(id).getPlaylistSongs());
-        App.ClementineConnection.mHandler.sendMessage(msg);
-
-        mPlaylists.get(id).setSongs(Collections.<MySong>emptyList());
+        MyPlaylist playlist;
+        synchronized (mLock) {
+            playlist = mPlaylists.get(id);
+        }
+        ClementineMessage message;
+        if (App.Clementine.supportsClearPlaylist()) {
+            // Clementine 1.4+ clears server-side without requiring cached indices.
+            message = ClementineMessageFactory.buildClearPlaylist(id);
+        } else {
+            // Older servers need explicit song indices; skip wire request if unloaded.
+            if (playlist == null || !playlist.hasSongs()) {
+                if (playlist != null) {
+                    playlist.setSongs(Collections.<MySong>emptyList());
+                }
+                return;
+            }
+            message = ClementineMessageFactory.buildRemoveMultipleSongsFromPlaylist(id,
+                    playlist.getPlaylistSongs());
+        }
+        ClementinePlayerConnection connection = App.ClementineConnection;
+        Handler handler = connection != null ? connection.mHandler : null;
+        if (handler != null) {
+            Message msg = Message.obtain();
+            msg.obj = message;
+            handler.sendMessage(msg);
+        }
+        if (playlist != null) {
+            playlist.setSongs(Collections.<MySong>emptyList());
+        }
     }
 
     public void addOnPlaylistReceivedListener(OnPlaylistReceivedListener l) {
