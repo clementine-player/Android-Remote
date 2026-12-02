@@ -156,6 +156,12 @@ class SyncEngine(
 
     /** Downloads [item], replacing the older version [have] if there is one. */
     private fun download(connection: SyncConnection, serverId: String, item: SyncItem, have: SyncedItem?) {
+        // Fail before opening HTTP streams or staging space when destination already lacks room.
+        val destFree = storage.freeSpace()
+        if (destFree >= 0L && item.sizeBytes > 0L && destFree < item.sizeBytes) {
+            throw IOException("Insufficient free space for ${item.itemKey}")
+        }
+
         val song = item.song
         val dir = SyncFiles.relativeDir(song)
         val name = SyncFiles.freeName(storage, dir, SyncFiles.fileName(song, item.mimeType), have?.uri)
