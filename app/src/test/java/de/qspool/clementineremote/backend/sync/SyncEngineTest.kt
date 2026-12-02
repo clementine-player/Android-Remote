@@ -469,6 +469,24 @@ class SyncEngineTest {
         assertEquals("ogg", SyncFiles.extension("audio/ogg; codecs=vorbis"))
     }
 
+    @Test
+    fun freeNameHandlesDotlessNamesAndPartTrimsDotsAndControlChars() {
+        val longTrailingDot = "a".repeat(99) + ".bc"
+        val song = SongMetadata.newBuilder().setTitle(longTrailingDot).setAlbumartist("Artist.")
+            .setAlbum("Album..\u0007").build()
+        assertEquals("Synced/Artist/Album.._/", SyncFiles.relativeDir(song))
+        assertEquals("${"a".repeat(99)}.mp3", SyncFiles.fileName(song, "audio/mpeg"))
+
+        val trailingDotTitle = SongMetadata.newBuilder().setTitle("Track...").build()
+        assertEquals("Track.mp3", SyncFiles.fileName(trailingDotTitle, "audio/mpeg"))
+
+        storage.create("Synced/", "Track").apply {
+            getOutputStream().write(byteArrayOf(1))
+            commit()
+        }
+        assertEquals("Track (2)", SyncFiles.freeName(storage, "Synced/", "Track", null))
+    }
+
     private companion object {
         const val SERVER = "4f1c2d6e-8a0b-4c8e-9b7a-2e3f5d6c7b8a"
     }
