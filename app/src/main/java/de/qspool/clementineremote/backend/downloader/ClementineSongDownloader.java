@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 
 import de.qspool.clementineremote.App;
+import de.qspool.clementineremote.backend.ClementinePlayerConnection;
 import de.qspool.clementineremote.backend.ClementineSimpleConnection;
 import de.qspool.clementineremote.backend.elements.DownloaderResult;
 import de.qspool.clementineremote.backend.elements.DownloaderResult.DownloadResult;
@@ -37,6 +38,7 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.DownloadItem;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSongFileChunk;
+import de.qspool.clementineremote.backend.player.MyPlaylist;
 import de.qspool.clementineremote.backend.player.MySong;
 import de.qspool.clementineremote.utils.DownloadSpeedCalculator;
 import de.qspool.clementineremote.utils.IDownloadCalculatorSource;
@@ -154,7 +156,11 @@ public class ClementineSongDownloader extends
 
     @Override
     protected void onCancelled(DownloaderResult result) {
-        onPostExecute(result);
+        // Preserve an explicit failure result (e.g., NOT_MOUNTED) if it raced with cancellation.
+        DownloaderResult cancelled = (result != null && result.getResult() != DownloadResult.SUCCESSFUL)
+                ? result
+                : new DownloaderResult(mId, DownloadResult.CANCELLED);
+        onPostExecute(cancelled);
     }
 
     @Override
@@ -171,7 +177,12 @@ public class ClementineSongDownloader extends
      * @return true if the connection was established, false if not
      */
     private boolean connect() {
-        ClementineMessage connectMessage = App.ClementineConnection.getRequestConnect();
+        // Global connection may have been torn down between queueing and running the task.
+        ClementinePlayerConnection connection = App.ClementineConnection;
+        ClementineMessage connectMessage = connection != null ? connection.getRequestConnect() : null;
+        if (connectMessage == null || connectMessage.isErrorMessage()) {
+            return false;
+        }
         int authCode = connectMessage.getMessage().getRequestConnect().getAuthCode();
 
         return mClient.createConnection(
@@ -185,13 +196,15 @@ public class ClementineSongDownloader extends
     }
 
     /**
-     * Start the Downlaod
+     * Start the Download
      */
     private DownloaderResult startDownloading(ClementineMessage clementineMessage) {
         DownloaderResult result = new DownloaderResult(mId, DownloadResult.SUCCESSFUL);
 
         DownloadStorage.PendingSong pending = null;
         MySong currentSong = new MySong();
+        long pendingWritten = 0;
+        long pendingExpectedSize = 0;
         long lastActivityMs = System.currentTimeMillis();
 
         // Do we have a playlist?
@@ -211,7 +224,7 @@ public class ClementineSongDownloader extends
                 }
 
                 // Read raw frames (without mutating global player state) using a finite timeout so
-                // cancellation unblocks promptly while still allowing IDLE_TIMEOUT_MS for transcoding/stalls.
+                // cancellation unblocks promptly while allowing IDLE_TIMEOUT_MS for transcoding/stalls.
                 ClementineMessage message = mClient.readRawProtoc(READ_TIMEOUT_MS);
 
                 // Check if an error occurred
@@ -236,6 +249,23 @@ public class ClementineSongDownloader extends
 
                 // Download finished?
                 if (message.getMessageType() == MsgType.DOWNLOAD_QUEUE_EMPTY) {
+                    // Older Desktop versions can send chunk_count off by one on 100 KB multiples,
+                    // leaving pending open at queue end; commit iff all expected bytes arrived.
+                    if (pending != null) {
+                        if (pendingExpectedSize > 0 && pendingWritten == pendingExpectedSize) {
+                            try {
+                                addDownloadedSong(new DownloadedSong(currentSong, pending.commit()));
+                            } catch (IOException | RuntimeException e) {
+                                result = new DownloaderResult(mId, DownloadResult.NOT_MOUNTED);
+                                pending.abort();
+                            }
+                        } else {
+                            pending.abort();
+                        }
+                        pending = null;
+                        pendingWritten = 0;
+                        pendingExpectedSize = 0;
+                    }
                     break;
                 }
 
@@ -258,9 +288,32 @@ public class ClementineSongDownloader extends
 
                 ResponseSongFileChunk chunk = message.getMessage().getResponseSongFileChunk();
 
-                // If we received chunk no 0, then we have to decide wether to
+                // If we received chunk no 0, then we have to decide whether to
                 // accept the song offered or not
                 if (chunk.getChunkNumber() == 0) {
+                    // Same 100 KB chunk_count off-by-one guard across consecutive songs: finalize or
+                    // abort the previous song before opening the next offer so chunks don't mix.
+                    if (pending != null) {
+                        boolean commitFailed = false;
+                        if (pendingExpectedSize > 0 && pendingWritten == pendingExpectedSize) {
+                            try {
+                                addDownloadedSong(new DownloadedSong(currentSong, pending.commit()));
+                            } catch (IOException | RuntimeException e) {
+                                result = new DownloaderResult(mId, DownloadResult.NOT_MOUNTED);
+                                pending.abort();
+                                commitFailed = true;
+                            }
+                        } else {
+                            pending.abort();
+                        }
+                        pending = null;
+                        pendingWritten = 0;
+                        pendingExpectedSize = 0;
+                        if (commitFailed) {
+                            break;
+                        }
+                    }
+
                     currentSong = MySong.fromProtocolBuffer(chunk.getSongMetadata());
                     boolean accepted = processSongOffer(currentSong, chunk);
 
@@ -274,6 +327,11 @@ public class ClementineSongDownloader extends
                 }
 
                 try {
+                    // Chunk 1 carries the actual metadata/filename after any lossless transcoding (X-08).
+                    if (chunk.getChunkNumber() == 1 && chunk.hasSongMetadata()) {
+                        currentSong = MySong.fromProtocolBuffer(chunk.getSongMetadata());
+                    }
+
                     // Check if we need to create a new file
                     if (pending == null) {
                         // Check if we have enough free space where the song goes
@@ -286,16 +344,22 @@ public class ClementineSongDownloader extends
                         // This replaces an existing song. processSongOffer() only accepted the
                         // song if there is none, or the user wants to override it and it differs.
                         pending = mStorage.create(buildRelativeDir(chunk), buildFileName(chunk));
+                        pendingWritten = 0;
+                        pendingExpectedSize = chunk.getSize();
                     }
 
                     chunk.getData().writeTo(pending.getOutputStream());
 
-                    mTotalDownloaded += chunk.getData().size();
+                    int bytesWritten = chunk.getData().size();
+                    pendingWritten += bytesWritten;
+                    mTotalDownloaded += bytesWritten;
 
                     // Have we downloaded all chunks?
                     if (chunk.getChunkCount() == chunk.getChunkNumber()) {
                         addDownloadedSong(new DownloadedSong(currentSong, pending.commit()));
                         pending = null;
+                        pendingWritten = 0;
+                        pendingExpectedSize = 0;
                     }
 
                     // Update notification
@@ -336,7 +400,8 @@ public class ClementineSongDownloader extends
                 == DownloadItem.APlaylist);
         if (mIsPlaylist) {
             int id = clementineMessage.getMessage().getRequestDownloadSongs().getPlaylistId();
-            mPlaylistName = App.Clementine.getPlaylistManager().getPlaylist(id).getName();
+            MyPlaylist playlist = App.Clementine.getPlaylistManager().getPlaylist(id);
+            mPlaylistName = playlist != null ? playlist.getName() : "";
         }
     }
 
@@ -360,7 +425,7 @@ public class ClementineSongDownloader extends
 
         // A refused song is listed with the downloaded ones, as it is already here. An
         // accepted one is listed once it is saved.
-        if (!accept) {
+        if (!accept && existing != null) {
             addDownloadedSong(new DownloadedSong(song, existing.uri));
         }
 
@@ -441,7 +506,11 @@ public class ClementineSongDownloader extends
     /** The song's file name, or its title if that leaves nothing. */
     static String buildFileName(ResponseSongFileChunk chunk) {
         String name = safeName(chunk.getSongMetadata().getFilename());
-        return name.isEmpty() ? safeName(chunk.getSongMetadata().getTitle()) : name;
+        if (name.isEmpty()) {
+            name = safeName(chunk.getSongMetadata().getTitle());
+        }
+        // safeName() can strip every character (e.g., all-dots/invalid names); never return empty.
+        return name.isEmpty() ? "Untitled" : name;
     }
 
     /**
