@@ -25,7 +25,7 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Reas
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseDisconnect;
 import de.qspool.clementineremote.utils.RetryWait;
 
-public class DownloaderResult extends ClementineElement {
+public class DownloaderResult {
 
     public enum DownloadResult {SUCCESSFUL, INSUFFIANT_SPACE, NOT_MOUNTED, CONNECTION_ERROR, FOBIDDEN, NOT_LOCAL_NETWORK, TOO_MANY_WRONG_AUTH_CODES, NETWORK_NOT_ALLOWED, CANCELLED, ERROR}
 
