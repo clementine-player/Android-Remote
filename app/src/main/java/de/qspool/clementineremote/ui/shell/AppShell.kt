@@ -143,6 +143,17 @@ class ShellViewModel : ViewModel() {
 
     /** Whether it's playing what's on this phone without Clementine, which isn't connected. */
     var offline by mutableStateOf(false)
+
+    /** Kept here because switching tabs unmounts FilterableTopBar and would drop local state. */
+    internal var queueFilterOpen by mutableStateOf(false)
+
+    /** Synchronous SnapshotState so TextField doesn't drop keystrokes via async StateFlow. */
+    internal var queueFilterText by mutableStateOf("")
+
+    internal var libraryFilterOpen by mutableStateOf(false)
+
+    /** Synchronous SnapshotState so TextField doesn't drop keystrokes via async StateFlow. */
+    internal var libraryFilterText by mutableStateOf("")
 }
 
 /** What the shell asks of the activity. */
@@ -400,7 +411,18 @@ private fun Destinations(
                 var keeping by remember { mutableStateOf(false) }
                 val syncFrom by queue.syncFrom.collectAsStateWithLifecycle()
                 val queueState by queue.state.collectAsStateWithLifecycle()
-                FilterableTopBar(host, onConnection, onSettings, queue::setFilter) {
+                FilterableTopBar(
+                    host,
+                    onConnection,
+                    onSettings,
+                    text = shell.queueFilterText,
+                    open = shell.queueFilterOpen,
+                    onOpenChange = { shell.queueFilterOpen = it },
+                    onFilter = {
+                        shell.queueFilterText = it
+                        queue.setFilter(it)
+                    },
+                ) {
                     Box {
                         var open by remember { mutableStateOf(false) }
                         IconButton(onClick = { open = true }, modifier = Modifier.testTag("btnQueueMore")) {
@@ -476,7 +498,18 @@ private fun Destinations(
                 }
             }
             Destination.LIBRARY -> {
-                FilterableTopBar(host, onConnection, onSettings, library::setFilter)
+                FilterableTopBar(
+                    host,
+                    onConnection,
+                    onSettings,
+                    text = shell.libraryFilterText,
+                    open = shell.libraryFilterOpen,
+                    onOpenChange = { shell.libraryFilterOpen = it },
+                    onFilter = {
+                        shell.libraryFilterText = it
+                        library.setFilter(it)
+                    },
+                )
                 LibraryScreen(library)
             }
             Destination.INTERNET -> {
@@ -590,19 +623,22 @@ private fun FilterableTopBar(
     host: String?,
     onConnection: () -> Unit,
     onSettings: () -> Unit,
+    text: String,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
     onFilter: (String) -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    // Keep the bar open while ViewModel filter text is non-empty so users can always clear it.
+    val active = open || text.isNotEmpty()
     fun close() {
-        filter = null
+        onOpenChange(false)
         onFilter("")
     }
-    BackHandler(filter != null) { close() }
-    val text = filter
-    if (text == null) {
+    BackHandler(active) { close() }
+    if (!active) {
         TopBar(host, onConnection, onSettings) {
-            IconButton(onClick = { filter = "" }, modifier = Modifier.testTag("btnFilter")) {
+            IconButton(onClick = { onOpenChange(true) }, modifier = Modifier.testTag("btnFilter")) {
                 Icon(painterResource(R.drawable.ic_search), stringResource(R.string.menu_search))
             }
             actions()
@@ -614,10 +650,7 @@ private fun FilterableTopBar(
         ) {
             TextField(
                 value = text,
-                onValueChange = {
-                    filter = it
-                    onFilter(it)
-                },
+                onValueChange = onFilter,
                 placeholder = { Text(stringResource(R.string.playlist_search_hint)) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
                 singleLine = true,
