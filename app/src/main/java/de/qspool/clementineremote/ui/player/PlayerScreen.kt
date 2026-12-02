@@ -127,7 +127,8 @@ fun PlayerScreen(actions: PlayerActions, viewModel: PlayerViewModel = viewModel(
     val phoneVolume by rememberPhoneVolume()
     PlayerContent(
         nowPlaying,
-        playingFrom = remember(nowPlaying.song) { viewModel.playingFrom() },
+        // Key on onPhone too because switching Play from changes playingFrom() on the same song.
+        playingFrom = remember(nowPlaying.song, onPhone) { viewModel.playingFrom() },
         playingOn = playingOn,
         outputs = outputs,
         lastFm = lastFm,
@@ -194,7 +195,7 @@ internal fun PlayerContent(
     Column(modifier.fillMaxSize().safeDrawingPadding().testTag("player")) {
         var bounds by remember { mutableStateOf<Rect?>(null) }
         val fold = foldAcross(bounds)
-        val showLyrics = { if (!onPhone) actions.onDetails(lyrics = true) }
+        val showLyrics: (() -> Unit)? = if (onPhone) null else ({ actions.onDetails(lyrics = true) })
         val topRow = @Composable {
             TopRow(playingFrom, playingOn, onPhone, actions::onCollapse, actions::onOutputs, onPlayFrom, onStop)
         }
@@ -225,11 +226,13 @@ internal fun PlayerContent(
             if (fold is Fold.Vertical) {
                 // Half-open like a book: the artwork on one side of the fold, the rest on the other.
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(fold.before).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        Artwork(
-                            song, showLyrics,
-                            Modifier.padding(24.dp).aspectRatio(1f),
-                        )
+                    BoxWithConstraints(
+                        Modifier.width(fold.before).fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // Size explicitly to the smaller dimension; aspectRatio(1f) overflows vertically when wide.
+                        val size = minOf(maxWidth, maxHeight)
+                        Artwork(song, showLyrics, Modifier.size(size).padding(24.dp))
                     }
                     Spacer(Modifier.width(fold.width))
                     Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -457,7 +460,7 @@ private fun BottomRow(
 }
 
 @Composable
-private fun Artwork(song: MySong?, onClick: () -> Unit, modifier: Modifier) {
+private fun Artwork(song: MySong?, onClick: (() -> Unit)?, modifier: Modifier) {
     // Decoded once per cover, and faded over when the cover changes. A song without a cover gets
     // a placeholder here, not MySong's "no cover" image, which isn't square and would be cropped.
     val art = remember(song == null, song?.artData) {
@@ -467,6 +470,12 @@ private fun Artwork(song: MySong?, onClick: () -> Unit, modifier: Modifier) {
             else -> Artwork.Cover(song.art.asImageBitmap())
         }
     }
+    // Omit clickable() on phone playback so TalkBack doesn't announce an inactive Lyrics action.
+    val clickModifier = if (onClick != null) {
+        Modifier.clickable(onClickLabel = stringResource(R.string.lyrics_tab), onClick = onClick)
+    } else {
+        Modifier
+    }
     Crossfade(
         targetState = art,
         animationSpec = tween(ARTWORK_FADE_MILLIS),
@@ -474,7 +483,7 @@ private fun Artwork(song: MySong?, onClick: () -> Unit, modifier: Modifier) {
         modifier = modifier
             .clip(RoundedCornerShape(28.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .clickable(onClickLabel = stringResource(R.string.lyrics_tab), onClick = onClick)
+            .then(clickModifier)
             .testTag("imgArt"),
     ) { artwork ->
         when (artwork) {
