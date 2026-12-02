@@ -103,6 +103,28 @@ public class FileDownloadStorage implements DownloadStorage {
         return dir == null ? -1 : dir.getUsableSpace();
     }
 
+    public File partialDir() {
+        // Keep staging partials on mBaseDir's volume so commitPartial() renames with zero copy.
+        return new File(mBaseDir, ".partial");
+    }
+
+    /** Moves an already-written staging file on the same storage volume directly into place. */
+    public Uri commitPartial(String relativeDir, String fileName, File partialFile)
+            throws IOException {
+        final File target = file(relativeDir, fileName);
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs() && !parent.isDirectory()) {
+            throw new IOException("Cannot create download directory " + parent);
+        }
+        if (!renameReplacingTarget(parent, partialFile, target)) {
+            partialFile.delete();
+            throw new IOException("Cannot finalize download " + target);
+        }
+        MediaScannerConnection.scanFile(mContext,
+                new String[]{target.getAbsolutePath()}, null, null);
+        return contentUri(target);
+    }
+
     private static boolean renameReplacingTarget(File parent, File part, File target) {
         if (part.renameTo(target)) {
             return true;

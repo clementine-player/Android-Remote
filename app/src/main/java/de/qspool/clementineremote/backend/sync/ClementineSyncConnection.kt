@@ -79,17 +79,65 @@ class ClementineSyncConnection(
         }
     }
 
-    override fun open(path: String): InputStream {
+    override fun open(path: String): InputStream = open(path, offset = 0L, ifRange = null).stream
+
+    override fun open(path: String, offset: Long, ifRange: String?): OpenedSyncStream {
         val url = Renderer.resolve(path, server()) ?: throw IOException("Not connected")
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = CONNECT_TIMEOUT_MS
-        connection.readTimeout = READ_TIMEOUT_MS
+        val connection = openHttp(url, offset, ifRange)
         val code = connection.responseCode
+        if (offset > 0 && code == 416) {
+            // Range Not Satisfiable (file shrunk on server): retry from byte 0.
+            connection.disconnect()
+            val retry = openHttp(url, offset = 0L, ifRange = null)
+            val retryCode = retry.responseCode
+            if (retryCode != HttpURLConnection.HTTP_OK) {
+                retry.disconnect()
+                throw IOException("Clementine answered $retryCode for $path")
+            }
+            return OpenedSyncStream(retry.inputStream, partial = false, etag = retry.getHeaderField("ETag"))
+        }
+        if (code == HttpURLConnection.HTTP_PARTIAL && offset > 0) {
+            // Confirm the server resumed at our exact offset before appending to a .part file.
+            val contentRange = connection.getHeaderField("Content-Range")
+            if (contentRange != null && contentRange.startsWith("bytes $offset-")) {
+                return OpenedSyncStream(
+                    connection.inputStream,
+                    partial = true,
+                    etag = connection.getHeaderField("ETag"),
+                )
+            }
+            // Unexpected Content-Range: retry cleanly from 0 rather than appending corrupt bytes.
+            connection.disconnect()
+            val retry = openHttp(url, offset = 0L, ifRange = null)
+            val retryCode = retry.responseCode
+            if (retryCode != HttpURLConnection.HTTP_OK) {
+                retry.disconnect()
+                throw IOException("Clementine answered $retryCode for $path")
+            }
+            return OpenedSyncStream(retry.inputStream, partial = false, etag = retry.getHeaderField("ETag"))
+        }
         if (code != HttpURLConnection.HTTP_OK) {
             connection.disconnect()
             throw IOException("Clementine answered $code for $path")
         }
-        return connection.inputStream
+        return OpenedSyncStream(
+            connection.inputStream,
+            partial = false,
+            etag = connection.getHeaderField("ETag"),
+        )
+    }
+
+    private fun openHttp(url: String, offset: Long, ifRange: String?): HttpURLConnection {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = CONNECT_TIMEOUT_MS
+        connection.readTimeout = READ_TIMEOUT_MS
+        if (offset > 0) {
+            connection.setRequestProperty("Range", "bytes=$offset-")
+            if (!ifRange.isNullOrBlank()) {
+                connection.setRequestProperty("If-Range", ifRange)
+            }
+        }
+        return connection
     }
 
     private companion object {
