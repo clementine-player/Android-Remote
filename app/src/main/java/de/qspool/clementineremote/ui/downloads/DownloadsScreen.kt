@@ -55,6 +55,7 @@ import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.DownloadItem
 import de.qspool.clementineremote.backend.sync.KeptRule
 import de.qspool.clementineremote.ui.settings.ClementineSettings
+import de.qspool.clementineremote.ui.shell.isTablet
 import de.qspool.clementineremote.utils.Utilities
 
 /**
@@ -172,12 +173,19 @@ internal fun DownloadsContent(
 ) {
     // The finished download whose songs are being picked from.
     var picking by remember { mutableStateOf<Download?>(null) }
+    val tablet = isTablet()
 
     LazyColumn(modifier.fillMaxSize().testTag("downloads")) {
         item {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
                 Text(
-                    stringResource(if (onThisPhone) R.string.sync_on_this_phone else R.string.downloads_title),
+                    stringResource(
+                        when {
+                            !onThisPhone -> R.string.downloads_title
+                            tablet -> R.string.sync_on_this_tablet
+                            else -> R.string.sync_on_this_phone
+                        },
+                    ),
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() },

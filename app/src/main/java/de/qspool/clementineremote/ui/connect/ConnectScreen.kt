@@ -348,8 +348,9 @@ private fun SectionTitle(@StringRes text: Int, modifier: Modifier) {
 /** What's on this phone, to play without Clementine; while connecting, tapping it stops that. */
 @Composable
 private fun OnPhoneItem(songs: Int, connecting: Boolean, onClick: () -> Unit) {
+    val tablet = isTablet()
     ListItem(
-        headlineContent = { Text(stringResource(R.string.sync_on_this_phone)) },
+        headlineContent = { Text(stringResource(if (tablet) R.string.sync_on_this_tablet else R.string.sync_on_this_phone)) },
         supportingContent = {
             Text(
                 pluralStringResource(
@@ -365,7 +366,7 @@ private fun OnPhoneItem(songs: Int, connecting: Boolean, onClick: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painterResource(if (isTablet()) R.drawable.ic_tablet else R.drawable.ic_smartphone),
+                    painterResource(if (tablet) R.drawable.ic_tablet else R.drawable.ic_smartphone),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
