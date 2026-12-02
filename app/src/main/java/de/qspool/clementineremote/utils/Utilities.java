@@ -73,16 +73,6 @@ public class Utilities {
     }
 
     /**
-     * Get the free space on the internal storage device
-     *
-     * @return The free space in byte
-     */
-    public static double getFreeSpaceInternal() {
-        StatFs stat = new StatFs(App.getApp().getFilesDir().getPath());
-        return (double) stat.getAvailableBlocksLong() * (double) stat.getBlockSizeLong();
-    }
-
-    /**
      * Is the device connceted to a wifi network?
      *
      * @return true if connected to a wifi network
