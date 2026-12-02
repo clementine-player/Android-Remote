@@ -508,7 +508,8 @@ public class DownloadManager {
         }
 
         String subtitle = mContext.getString(R.string.download_noti_n_progress);
-        subtitle = subtitle.replace("%d", String.valueOf(progress / activeCount));
+        // R.string.download_noti_n_progress escapes "%" as "%%" for String.format; unescape after replace().
+        subtitle = subtitle.replace("%d", String.valueOf(progress / activeCount)).replace("%%", "%");
         notificationBuilder.setContentText(subtitle);
         downloadItems.setBigContentTitle(subtitle); // Show the status on expanded notification
 
