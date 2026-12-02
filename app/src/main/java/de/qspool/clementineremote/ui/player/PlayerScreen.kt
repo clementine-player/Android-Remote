@@ -145,10 +145,6 @@ fun PlayerScreen(actions: PlayerActions, viewModel: PlayerViewModel = viewModel(
             viewModel.love()
             show(R.string.track_loved)
         },
-        onBan = {
-            viewModel.ban()
-            show(R.string.track_banned)
-        },
         controls = {
             PlayerControlsContent(
                 nowPlaying,
@@ -178,7 +174,6 @@ internal fun PlayerContent(
     onVolume: (Int) -> Unit,
     onStop: () -> Unit,
     onLove: () -> Unit,
-    onBan: () -> Unit,
     controls: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     /** The device Clementine plays on, when it isn't its own computer. */
@@ -200,7 +195,7 @@ internal fun PlayerContent(
         val fold = foldAcross(bounds)
         val showLyrics = { if (!onPhone) actions.onDetails(lyrics = true) }
         val topRow = @Composable {
-            TopRow(playingFrom, playingOn, onPhone, lastFm, actions::onCollapse, actions::onOutputs, onPlayFrom, onStop, onBan)
+            TopRow(playingFrom, playingOn, onPhone, actions::onCollapse, actions::onOutputs, onPlayFrom, onStop)
         }
         // Half-open like a book, the top row goes beside the artwork with the rest, so that what's
         // playing isn't on the fold.
@@ -297,12 +292,10 @@ private fun TopRow(
     playingFrom: String?,
     playingOn: RemoteRepository.Output?,
     onPhone: Boolean,
-    lastFm: Boolean,
     onCollapse: () -> Unit,
     onOutputs: () -> Unit,
     onPlayFrom: (() -> Unit)?,
     onStop: () -> Unit,
-    onBan: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCollapse, modifier = Modifier.testTag("btnCollapse")) {
@@ -399,16 +392,6 @@ private fun TopRow(
                     },
                     modifier = Modifier.testTag("menuStop"),
                 )
-                if (lastFm) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.menu_ban)) },
-                        onClick = {
-                            open = false
-                            onBan()
-                        },
-                        modifier = Modifier.testTag("menuBan"),
-                    )
-                }
             }
         }
     }
