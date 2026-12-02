@@ -22,6 +22,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -42,6 +44,7 @@ import de.qspool.clementineremote.backend.downloader.DownloadVolume
 import de.qspool.clementineremote.backend.downloader.MediaStoreDownloadStorage
 import de.qspool.clementineremote.backend.library.LibraryQuery
 import de.qspool.clementineremote.ui.hints.Hints
+import kotlinx.coroutines.withContext
 
 /** What the settings do outside themselves. */
 interface SettingsActions {
@@ -159,10 +162,22 @@ private fun DownloadSettings(store: PreferenceStore, downloadVolumes: List<Downl
         ) {}
         DownloadVolumeSetting(store, downloadVolumes)
     } else {
-        val folder = store.string(SharedPreferencesKeys.SP_DOWNLOAD_DIR, defaultDownloadDir())
+        val io = LocalFolderDispatcher.current
+        // Resolve the external storage path off the UI thread, and disable tapping until ready.
+        val defaultDir by produceState<String?>(null, defaultDownloadDir) {
+            value = withContext(io) { defaultDownloadDir() }
+        }
+        val savedDir = store.string(SharedPreferencesKeys.SP_DOWNLOAD_DIR, "")
+        val folder = savedDir.ifEmpty { defaultDir.orEmpty() }
+        val folderReady = savedDir.isNotEmpty() || defaultDir != null
         var choosing by rememberSaveable { mutableStateOf(false) }
-        ActionSetting(stringResource(R.string.pref_dl_dir), folder, SharedPreferencesKeys.SP_DOWNLOAD_DIR) {
-            choosing = true
+        ActionSetting(
+            stringResource(R.string.pref_dl_dir),
+            folder,
+            SharedPreferencesKeys.SP_DOWNLOAD_DIR,
+            enabled = folderReady,
+        ) {
+            if (folderReady) choosing = true
         }
         if (choosing) {
             DownloadFolderDialog(folder, onDismiss = { choosing = false }) {
@@ -280,7 +295,10 @@ private fun AdvancedSettings(store: PreferenceStore) {
 private fun AboutSettings(actions: SettingsActions) {
     SettingsHeading(stringResource(R.string.pref_cat_about))
     val context = LocalContext.current
-    val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    // Cache the PackageManager binder lookup across recompositions.
+    val version = remember(context) {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    }
     ActionSetting(
         stringResource(R.string.pref_version_title) + " " + version, stringResource(R.string.pref_version_summary),
         "pref_version",
