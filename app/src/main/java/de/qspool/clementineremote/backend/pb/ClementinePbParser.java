@@ -57,12 +57,27 @@ public class ClementinePbParser {
     }
 
     /**
-     * Create a protocol buffer object from the binary data
+     * Create a protocol buffer object from the binary data and update global state.
      *
      * @param bs The binary representation of the protocol buffer
      * @return The parsed Element
      */
     public ClementineMessage parse(byte[] bs) {
+        return parse(bs, true);
+    }
+
+    /**
+     * Decode a protocol buffer frame without mutating {@link App#Clementine} or
+     * {@link PlaylistManager}, for background connections and downloaders.
+     *
+     * @param bs The binary representation of the protocol buffer
+     * @return The decoded ClementineMessage or an ErrorMessage
+     */
+    public ClementineMessage decode(byte[] bs) {
+        return parse(bs, false);
+    }
+
+    private ClementineMessage parse(byte[] bs, boolean mutateState) {
         ClementineMessage parsedElement = null;
 
         try {
@@ -73,7 +88,7 @@ public class ClementinePbParser {
                     || msg.getVersion() < Message.getDefaultInstance().getVersion()) {
                 parsedElement = new ClementineMessage(ErrorMessage.OLD_PROTO);
             } else {
-                parsedElement = parseMsg(msg);
+                parsedElement = mutateState ? parseMsg(msg) : new ClementineMessage(msg);
             }
         } catch (InvalidProtocolBufferException e) {
             Log.d("Parser", "InvalidProtocolBufferException");
