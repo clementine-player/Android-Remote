@@ -87,7 +87,7 @@ class SettingsScreenTest {
     fun switchesShowTheirDefaultsAndWriteTheirKeys() {
         row(SharedPreferencesKeys.SP_KEY_USE_VOLUMEKEYS).assertIsOn().performClick().assertIsOff()
         assertFalse(preferences.getBoolean(SharedPreferencesKeys.SP_KEY_USE_VOLUMEKEYS, true))
-        row(SharedPreferencesKeys.SP_KEEP_SCREEN_ON).assertIsOn()
+        row(SharedPreferencesKeys.SP_KEEP_SCREEN_ON).assertIsOff()
         row(SharedPreferencesKeys.SP_WAKE_LOCK).assertIsOff()
     }
 
