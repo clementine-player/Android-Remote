@@ -140,6 +140,7 @@ fun PlayerScreen(actions: PlayerActions, viewModel: PlayerViewModel = viewModel(
             viewModel::setVolume
         },
         volume = if (playingHere) phoneVolume else nowPlaying.volume,
+        volumeOnPhone = playingHere,
         onPhone = onPhone,
         onPlayFrom = if (choices != null) actions::onPlayFrom else null,
         onStop = viewModel::stop,
@@ -189,6 +190,8 @@ internal fun PlayerContent(
      * downloaded.
      */
     onPhone: Boolean = false,
+    /** Whether the volume button controls this phone's stream rather than Clementine's. */
+    volumeOnPhone: Boolean = onPhone,
     /** Chooses where the app plays from; null when there's no choice. */
     onPlayFrom: (() -> Unit)? = null,
 ) {
@@ -221,7 +224,7 @@ internal fun PlayerContent(
                 }
                 SeekBar(nowPlaying, onSeek, Modifier.padding(horizontal = 24.dp))
                 controls()
-                BottomRow(actions, volume, onVolume, outputs, onPhone)
+                BottomRow(actions, volume, onVolume, outputs, onPhone, volumeOnPhone)
             }
             if (fold is Fold.Vertical) {
                 // Half-open like a book: the artwork on one side of the fold, the rest on the other.
@@ -433,6 +436,7 @@ private fun BottomRow(
     onVolume: (Int) -> Unit,
     outputs: RemoteRepository.Outputs,
     onPhone: Boolean,
+    volumeOnPhone: Boolean,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
@@ -447,7 +451,7 @@ private fun BottomRow(
         if (outputs.switchable) {
             OutputButton(outputs, actions::onOutputs)
         }
-        VolumeButton(volume, onVolume)
+        VolumeButton(volume, onVolume, onPhone = volumeOnPhone)
         IconButton(onClick = actions::onQueue, modifier = Modifier.testTag("btnQueue")) {
             Icon(painterResource(R.drawable.ic_queue_music), stringResource(R.string.nav_queue))
         }
