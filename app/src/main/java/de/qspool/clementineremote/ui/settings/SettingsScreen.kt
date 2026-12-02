@@ -5,7 +5,6 @@ import android.provider.MediaStore
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -79,7 +78,6 @@ internal fun SettingsScreen(
         Column(
             Modifier.padding(padding)
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
                 .testTag("settingsList"),
         ) {
             PlayerSettings(store)
