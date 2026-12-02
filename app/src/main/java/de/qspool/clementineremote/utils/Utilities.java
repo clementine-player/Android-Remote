@@ -156,7 +156,10 @@ public class Utilities {
      * @return A string that is a vaild file name
      */
     public static String removeInvalidFileCharacters(String str) {
-        String illegal = "[\\\\~#%&*{}/:<>?|\\\"-]";
+        if (str == null) {
+            return "";
+        }
+        String illegal = "[\\u0000-\\u001f\\\\~#%&*{}/:<>?|\\\"-]";
         return str.replaceAll(illegal, "");
     }
 
