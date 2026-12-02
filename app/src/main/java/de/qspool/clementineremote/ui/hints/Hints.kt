@@ -222,8 +222,12 @@ private fun rememberHintPosition(above: Boolean): HintPosition {
 private fun Caret(position: HintPosition, color: Color, up: Boolean) {
     Canvas(Modifier.fillMaxWidth().height(CARET_HEIGHT)) {
         val half = CARET_WIDTH.toPx() / 2
+        val minX = half + 12.dp.toPx()
+        val maxX = size.width - half - 12.dp.toPx()
+        // Skip drawing when narrower than caret + corner margins, where coerceIn() would throw.
+        if (maxX < minX) return@Canvas
         // Not past the hint's rounded corners.
-        val x = position.caretX.toFloat().coerceIn(half + 12.dp.toPx(), size.width - half - 12.dp.toPx())
+        val x = position.caretX.toFloat().coerceIn(minX, maxX)
         val tip = if (up) 0f else size.height
         val base = if (up) size.height else 0f
         drawPath(
