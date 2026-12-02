@@ -73,7 +73,7 @@ public class Utilities {
     }
 
     /**
-     * Is the device connceted to a wifi network?
+     * Is the device connected to a wifi network?
      *
      * @return true if connected to a wifi network
      */
@@ -81,20 +81,33 @@ public class Utilities {
     public static boolean onWifi() {
         ConnectivityManager connManager = (ConnectivityManager) App.getApp()
                 .getSystemService(Context.CONNECTIVITY_SERVICE);
-        boolean onWifi = false;
+        if (connManager == null) {
+            return false;
+        }
 
         Network[] networks = connManager.getAllNetworks();
-        NetworkInfo networkInfo;
         for (Network mNetwork : networks) {
-            networkInfo = connManager.getNetworkInfo(mNetwork);
-            if (networkInfo.getState().equals(NetworkInfo.State.CONNECTED) &&
-                    networkInfo.getType() == ConnectivityManager.TYPE_WIFI) {
-                onWifi = true;
-                break;
+            NetworkCapabilities capabilities = connManager.getNetworkCapabilities(mNetwork);
+            if (capabilities != null
+                    && !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                    && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                // getNetworkInfo() is deprecated and may return null; treat a
+                // matching non-VPN Wi-Fi capability as connected unless explicitly not.
+                NetworkInfo networkInfo = connManager.getNetworkInfo(mNetwork);
+                if (networkInfo == null || networkInfo.getState() == NetworkInfo.State.CONNECTED) {
+                    return true;
+                }
+            } else {
+                NetworkInfo networkInfo = connManager.getNetworkInfo(mNetwork);
+                if (networkInfo != null
+                        && networkInfo.getState() == NetworkInfo.State.CONNECTED
+                        && networkInfo.getType() == ConnectivityManager.TYPE_WIFI) {
+                    return true;
+                }
             }
         }
 
-        return onWifi;
+        return false;
     }
 
     /**
