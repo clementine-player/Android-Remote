@@ -165,7 +165,7 @@ class LibraryViewModel(
         data class Added(val count: Int) : Message
 
         /** The library couldn't be synced, for [reason]. */
-        data class SyncFailed(@StringRes val reason: Int) : Message
+        data class SyncFailed(val reason: DownloaderResult) : Message
 
         /** [title] will be kept on this phone. */
         data class Kept(val title: String) : Message
@@ -194,7 +194,7 @@ class LibraryViewModel(
             // A failed sync leaves the library that was on the phone, if there was one.
             refresh()
             if (!succeeded) {
-                _messages.trySend(Message.SyncFailed(result.messageStringId))
+                _messages.trySend(Message.SyncFailed(result))
             }
         }
     }

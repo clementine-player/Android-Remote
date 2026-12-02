@@ -99,7 +99,7 @@ fun LibraryScreen(viewModel: LibraryViewModel) {
                     resources.getQuantityString(R.plurals.songs_added, message.count, message.count)
                 is LibraryViewModel.Message.SyncFailed ->
                     resources.getString(R.string.library_sync_error) + ": " +
-                        resources.getString(message.reason)
+                        message.reason.getMessage(context)
                 is LibraryViewModel.Message.Kept -> resources.getString(R.string.sync_keeping, message.title)
                 is LibraryViewModel.Message.SmartPlaylistAdded -> resources.getString(message.text)
             }
