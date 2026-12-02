@@ -258,12 +258,10 @@ public class ClementinePbParser {
      * @param responsePlaylists The Playlist Elements
      */
     private void parsePlaylists(ResponsePlaylists responsePlaylists) {
-        mPlaylistManager.removeAll();
-
         List<Playlist> playlists = responsePlaylists.getPlaylistList();
+        List<MyPlaylist> updated = new ArrayList<>(playlists.size());
 
         for (Playlist playlist : playlists) {
-            // Create the playlist and add the information
             MyPlaylist myPlaylist = new MyPlaylist();
             myPlaylist.setId(playlist.getId());
             myPlaylist.setName(playlist.getName());
@@ -271,11 +269,10 @@ public class ClementinePbParser {
             myPlaylist.setItemCount(playlist.getItemCount());
             myPlaylist.setClosed(playlist.getClosed());
             myPlaylist.setFavorite(playlist.getFavorite());
-
-            mPlaylistManager.addPlaylist(myPlaylist);
+            updated.add(myPlaylist);
         }
 
-        mPlaylistManager.allPlaylistsReceived();
+        mPlaylistManager.replaceAll(updated);
     }
 
     /**
