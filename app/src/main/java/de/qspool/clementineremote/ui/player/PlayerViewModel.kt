@@ -144,7 +144,7 @@ class PlayerViewModel(
     /** The playlist Clementine plays from; null while the phone plays. */
     fun playingFrom(): String? = if (playingOnPhone) null else App.Clementine.playlistManager.activePlaylist?.name
 
-    /** Whether to offer loving and banning songs on Last.fm. */
+    /** Whether to offer loving songs on Last.fm. */
     fun lastFm(): Boolean = App.getPreferences().getBoolean(SharedPreferencesKeys.SP_LASTFM, true)
 
     fun playPause() = if (playingOnPhone) phone.playPause() else send(ClementineMessage.getMessage(MsgType.PLAYPAUSE))
@@ -214,9 +214,6 @@ class PlayerViewModel(
             song.isLoved = true
         }
     }
-
-    /** Bans the current song on Last.fm. */
-    fun ban() = send(ClementineMessage.getMessage(MsgType.BAN))
 
     /** Sets Clementine's volume, from 0 to 100. */
     fun setVolume(percent: Int) = send(ClementineMessageFactory.buildVolumeMessage(percent))
