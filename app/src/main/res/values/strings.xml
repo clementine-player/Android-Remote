@@ -241,8 +241,6 @@
 
     <string name="pref_volume_title">Use Volume Keys</string>
     <string name="pref_volume_summary">Use volume keys to control the volume of Clementine.</string>
-    <string name="pref_trackno_title">Show tracknumber</string>
-    <string name="pref_trackno_summary">Show or hide the tracknumber in the playlists.</string>
     <string name="pref_lastfm_title">Last.fm</string>
     <!-- Settings toggle subtitle under Last.fm. -->
     <string name="pref_lastfm_summary">Show a button to love songs.</string>
