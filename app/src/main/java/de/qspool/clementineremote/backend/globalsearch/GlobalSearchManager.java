@@ -142,7 +142,10 @@ public class GlobalSearchManager {
                 break;
         }
 
-        fireOnStatusChanged(id, responseGlobalSearchStatus.getStatus());
+        fireOnStatusChanged(
+                id,
+                responseGlobalSearchStatus.hasQuery() ? responseGlobalSearchStatus.getQuery() : "",
+                responseGlobalSearchStatus.getStatus());
     }
 
     public void addOnGlobalSearchResponseListerner(OnGlobalSearchResponseListener l) {
@@ -153,10 +156,10 @@ public class GlobalSearchManager {
         mListeners.remove(l);
     }
 
-    private void fireOnStatusChanged(int id,
+    private void fireOnStatusChanged(int id, String query,
             ClementineRemoteProtocolBuffer.GlobalSearchStatus status) {
         for (OnGlobalSearchResponseListener l : mListeners) {
-            l.onStatusChanged(id, status);
+            l.onStatusChanged(id, query, status);
         }
     }
 
