@@ -104,10 +104,11 @@ class MainActivity : ComponentActivity(), ShellActions {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         show(intent)
-        // Still playing what's on this phone, without Clementine, whatever opened it this time,
-        // such as the phone player's notification: otherwise onResume would close it, back to
-        // the connect screen.
-        if (onThisPhone()) {
+        // onThisPhone() reads the prior intent before setIntent() below. When a player
+        // notification reopens an offline phone session, keep playing locally; connecting clears it.
+        if (onThisPhone() && !Utilities.isRemoteConnected() &&
+            intent.hasExtra(ClementineMediaSessionNotification.EXTRA_NOTIFICATION_ID)
+        ) {
             intent.putExtra(EXTRA_ON_THIS_PHONE, true)
         }
         setIntent(intent)
@@ -178,10 +179,10 @@ class MainActivity : ComponentActivity(), ShellActions {
 
     override fun onDestroy() {
         super.onDestroy()
-        // Disconnected: back to the connect screen, unless leaving.
+        // Disconnected: back to the connect screen, unless leaving or rotating.
         val connection = App.ClementineConnection
         val connected = connection != null && App.Clementine != null && connection.isConnected
-        if (!connected && openConnectScreen && !onThisPhone()) {
+        if (!isChangingConfigurations && !connected && openConnectScreen && !onThisPhone()) {
             Log.d(TAG, "onDestroy - disconnect")
             startActivity(
                 Intent(this, ConnectActivity::class.java)
