@@ -2,6 +2,7 @@ package de.qspool.clementineremote.ui.library
 
 import android.content.SharedPreferences
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -245,7 +246,11 @@ class LibraryViewModel(
         fields = browser.fields()
         viewModelScope.launch {
             val top = withContext(io) {
-                if (libraryExists()) browser.level(null) else null
+                try {
+                    if (libraryExists()) browser.level(null) else null
+                } catch (_: SQLiteException) {
+                    null
+                }
             }
             _state.update {
                 it.copy(
@@ -283,11 +288,16 @@ class LibraryViewModel(
             while (true) {
                 val opened = _state.value.levels.map { it.opened }
                 val levels = withContext(io) {
-                    if (!libraryExists()) {
+                    try {
+                        if (!libraryExists()) {
+                            emptyList()
+                        } else {
+                            opened.map { browser.level(it) }.takeIf { it.isNotEmpty() && it.last().items.isNotEmpty() }
+                                ?: listOf(browser.level(null))
+                        }
+                    } catch (_: SQLiteException) {
+                        // A concurrent library sync can swap or delete library.db mid-query.
                         emptyList()
-                    } else {
-                        opened.map { browser.level(it) }.takeIf { it.isNotEmpty() && it.last().items.isNotEmpty() }
-                            ?: listOf(browser.level(null))
                     }
                 }
                 // A level was opened or closed while reading: read what's shown now instead,
@@ -316,7 +326,13 @@ class LibraryViewModel(
             return
         }
         viewModelScope.launch {
-            val below = withContext(io) { browser.level(item) }
+            val below = withContext(io) {
+                try {
+                    browser.level(item)
+                } catch (_: SQLiteException) {
+                    null
+                }
+            } ?: return@launch
             _state.update { it.copy(levels = it.levels + below) }
         }
     }
@@ -368,7 +384,13 @@ class LibraryViewModel(
             return
         }
         viewModelScope.launch {
-            val below = withContext(io) { searchBrowser.level(item) }
+            val below = withContext(io) {
+                try {
+                    searchBrowser.level(item)
+                } catch (_: SQLiteException) {
+                    null
+                }
+            } ?: return@launch
             _state.update { it.copy(search = it.search?.opened(below)) }
         }
     }
@@ -401,7 +423,13 @@ class LibraryViewModel(
 
     private fun add(items: List<SongSelectItem>, action: AddAction, urls: () -> List<String>) {
         viewModelScope.launch {
-            val urls = withContext(io) { urls() }
+            val urls = withContext(io) {
+                try {
+                    urls()
+                } catch (_: SQLiteException) {
+                    emptyList()
+                }
+            }
             if (urls.isEmpty()) {
                 return@launch
             }
@@ -421,7 +449,13 @@ class LibraryViewModel(
 
     private fun download(urls: () -> List<String>) {
         viewModelScope.launch {
-            val urls = withContext(io) { urls() }
+            val urls = withContext(io) {
+                try {
+                    urls()
+                } catch (_: SQLiteException) {
+                    emptyList()
+                }
+            }
             if (urls.isNotEmpty()) {
                 DownloadManager.getInstance().addJob(
                     ClementineMessageFactory.buildDownloadSongsMessage(DownloadItem.Urls, urls))
@@ -451,13 +485,17 @@ class LibraryViewModel(
         val fields = fields
         viewModelScope.launch {
             val rules = withContext(io) {
-                if (fields[item.level] == "artist" && item.selection.last() != DynamicSongQuery.VARIOUS_ARTISTS) {
-                    listOf(SyncSources.artistRule(serverId, item.selection.last(), refreshPolicy))
-                } else {
-                    // One album here can be several in Clementine, filed under different album
-                    // artists: keep each.
-                    albumsOf(fields.take(item.level + 1), item.selection.toList())
-                        .map { (albumArtist, album) -> SyncSources.albumRule(serverId, albumArtist, album, refreshPolicy) }
+                try {
+                    if (fields[item.level] == "artist" && item.selection.last() != DynamicSongQuery.VARIOUS_ARTISTS) {
+                        listOf(SyncSources.artistRule(serverId, item.selection.last(), refreshPolicy))
+                    } else {
+                        // One album here can be several in Clementine, filed under different album
+                        // artists: keep each.
+                        albumsOf(fields.take(item.level + 1), item.selection.toList())
+                            .map { (albumArtist, album) -> SyncSources.albumRule(serverId, albumArtist, album, refreshPolicy) }
+                    }
+                } catch (_: SQLiteException) {
+                    emptyList()
                 }
             }
             if (rules.isNotEmpty()) {

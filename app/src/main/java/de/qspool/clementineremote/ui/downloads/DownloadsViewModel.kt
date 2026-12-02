@@ -1,6 +1,7 @@
 package de.qspool.clementineremote.ui.downloads
 
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -221,7 +222,12 @@ class DownloadsViewModel(
         val playlists = DownloadSuggestions.playlists(playlists())
         viewModelScope.launch {
             val (albums, mostPlayed) = withContext(io) {
-                library()?.use { DownloadSuggestions.albums(it) } ?: (emptyList<AlbumSuggestion>() to false)
+                try {
+                    library()?.use { DownloadSuggestions.albums(it) } ?: (emptyList<AlbumSuggestion>() to false)
+                } catch (_: SQLiteException) {
+                    // Library sync can swap or delete library.db concurrently while querying.
+                    emptyList<AlbumSuggestion>() to false
+                }
             }
             _suggestions.value = Suggestions(albums, mostPlayed, playlists)
         }
@@ -229,7 +235,13 @@ class DownloadsViewModel(
 
     fun download(album: AlbumSuggestion) {
         viewModelScope.launch {
-            val urls = withContext(io) { library()?.use { DownloadSuggestions.urls(it, album) }.orEmpty() }
+            val urls = withContext(io) {
+                try {
+                    library()?.use { DownloadSuggestions.urls(it, album) }.orEmpty()
+                } catch (_: SQLiteException) {
+                    emptyList()
+                }
+            }
             if (urls.isNotEmpty()) {
                 startDownload(ClementineMessageFactory.buildDownloadSongsMessage(DownloadItem.Urls, urls))
             }
