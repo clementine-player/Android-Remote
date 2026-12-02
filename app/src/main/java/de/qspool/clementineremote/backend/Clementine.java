@@ -38,23 +38,25 @@ public class Clementine {
 
     public final static String DefaultVolumeInc = "10";
 
-    private String mHostname;
+    // Written by the connection/parser thread and read on UI, MediaSession, and
+    // receiver threads.
+    private volatile String mHostname;
 
-    private String mVersion;
+    private volatile String mVersion;
 
-    private MySong mCurrentSong;
+    private volatile MySong mCurrentSong;
 
-    private int mVolume;
+    private volatile int mVolume;
 
-    private State mState;
+    private volatile State mState;
 
-    private RepeatMode mRepeatMode = RepeatMode.OFF;
+    private volatile RepeatMode mRepeatMode = RepeatMode.OFF;
 
-    private ShuffleMode mShuffleMode = ShuffleMode.OFF;
+    private volatile ShuffleMode mShuffleMode = RepeatMode.OFF;
 
-    private int mSongPosition;
+    private volatile int mSongPosition;
 
-    private PlaylistManager mPlaylistManager = new PlaylistManager();
+    private final PlaylistManager mPlaylistManager = new PlaylistManager();
 
     public int getSongPosition() {
         return mSongPosition;
