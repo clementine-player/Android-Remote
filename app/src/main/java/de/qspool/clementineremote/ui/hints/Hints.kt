@@ -64,7 +64,8 @@ object Hints {
     internal var showing by mutableStateOf<Hint?>(null)
 
     fun isSeen(hint: Hint): Boolean =
-        seen.getOrPut(hint) { App.getPreferences().getBoolean(hint.key, false) }
+        // Read-only fallback: mutating SnapshotStateMap here would write state during composition.
+        seen[hint] ?: App.getPreferences().getBoolean(hint.key, false)
 
     /** Won't show [hint] again: its feature was used, or the hint was closed. */
     fun seen(hint: Hint) {
