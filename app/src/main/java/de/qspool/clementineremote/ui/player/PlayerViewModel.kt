@@ -80,6 +80,7 @@ class PlayerViewModel(
     private val send: (ClementineMessage) -> Unit = RemoteRepository::send,
     private val lyricsAnswers: StateFlow<Int> = RemoteRepository.lyricsAnswers,
     private val phone: PhonePlayback = PhonePlayerPlayback,
+    connectionStatus: StateFlow<ConnectionStatus> = RemoteRepository.connection,
 ) : ViewModel() {
 
     /** What the phone plays while the app plays from it; null otherwise. */
@@ -100,8 +101,13 @@ class PlayerViewModel(
      * something plays or is paused there), with what each plays; null when there's no choice.
      */
     val choices: StateFlow<PlayFromChoices?> =
-        combine(RemoteRepository.nowPlaying, RemoteRepository.connection, phone.nowPlaying, phone.playFrom) { clementine, connection, onPhone, from ->
-            if (connection == ConnectionStatus.CONNECTED && onPhone != null) PlayFromChoices(clementine, onPhone, from) else null
+        combine(RemoteRepository.nowPlaying, connectionStatus, phone.nowPlaying, phone.playFrom) { clementine, connection, onPhone, from ->
+            // Silent/auto reconnects emit RECONNECTED instead of CONNECTED; keep Play from available.
+            if ((connection == ConnectionStatus.CONNECTED || connection == ConnectionStatus.RECONNECTED) && onPhone != null) {
+                PlayFromChoices(clementine, onPhone, from)
+            } else {
+                null
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Switches where the app plays from, pausing the one it leaves. */
@@ -111,7 +117,7 @@ class PlayerViewModel(
 
     private val playingOnPhone: Boolean get() = followedNow != null
 
-    val connection: StateFlow<ConnectionStatus> = RemoteRepository.connection
+    val connection: StateFlow<ConnectionStatus> = connectionStatus
 
     /** The song lyrics were asked for, and how many answers Clementine had given then. */
     private data class Asked(val song: MySong, val answersBefore: Int)
