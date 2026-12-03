@@ -121,7 +121,6 @@
         <item quantity="one">%d aktiivinen lataus</item>
         <item quantity="other">%d aktiivista latausta</item>
     </plurals>
-    <string name="download_noti_n_progress">Kokonaistilanne: %d %</string>
     <string name="download_noti_title_song">[Kappale]</string>
     <string name="download_noti_title_album">[Albumi]</string>
     <string name="download_noti_title_playlist">[Soittolista]</string>
@@ -208,7 +207,6 @@
     <string name="song_info_size">Koko</string>
     <string name="song_info_filename">Tiedostonimi</string>
     <string name="song_info_rating">Arvostelu</string>
-    <string name="song_info_rated">Kappaleelle annettu $stars$ tähteä</string>
     <!-- TalkBack action on a rating star, rating the song half a star less, such as 3.5: the number is already written out. -->
     <string name="song_info_rate_half_stars">Arvosana %1$s tähteä</string>
 
@@ -221,7 +219,6 @@
 
     <string name="menu_settings">Asetukset</string>
     <string name="menu_search">Etsi</string>
-    <string name="menu_ban">En tykkää</string>
     <string name="menu_download">Lataa</string>
     <string name="menu_download_playlist">Lataa soittolista</string>
 
@@ -234,10 +231,7 @@
 
     <string name="pref_volume_title">Käytä äänipainikkeita</string>
     <string name="pref_volume_summary">Käytä äänivoimakkuutta Clementinen äänenvoimakkuuden säätöön.</string>
-    <string name="pref_trackno_title">Näytä kappalenumero</string>
-    <string name="pref_trackno_summary">Näytä tai piilota kappalenumero soittolistoissa.</string>
     <string name="pref_lastfm_title">Last.fm</string>
-    <string name="pref_lastfm_summary">Näytä \"tykkää\" / \"en tykkää\" -painikkeet.</string>
     <string name="pref_lower_volume_title">Laske äänenvoimakkuutta</string>
     <string name="pref_lower_volume_summary">Laske äänenvoimakkuutta puheluiden aikana.</string>
     <string name="pref_call_volume_title">Puheluiden äänitaso</string>
@@ -294,10 +288,7 @@
     <string name="pref_dl_pl_save_own_dir_title">Tallenna kappaleet soittolistan kansioon</string>
     <string name="pref_dl_pl_save_own_dir_summary">Luo soittolistan nimisen kansion ja tallentaa kappaleet sinne.</string>
     <string name="pref_dl_pl_artist_dir_title">Luo alikansio artistille</string>
-    <string name="pref_dl_pl_artist_dir_summary">Luo artistikohtainen alikansio jokaiselle yksittäiselle kappaleelle.</string>
     <string name="pref_dl_pl_album_dir_title">Luo alikansio albumille</string>
-    <string name="pref_dl_pl_album_dir_summary">Luo artistikansion sisään albumialikansio kullekin yksittäiselle kappaleelle.</string>
-
     <string name="file_dialog_set_dir">Valitse kansio</string>
     <string name="file_dialog_not_writable">Kansioon ei voi kirjoittaa</string>
     <string name="file_dialog_custom_paths_available">Valitse muu</string>
@@ -365,7 +356,6 @@
 
 
     <string name="track_loved">Pidin kappaleesta &lt;3</string>
-    <string name="track_banned">En pitänyt kappaleesta :-(</string>
     <string name="permissions_required_title">Vaaditaan oikeuksia</string>
     <string name="permissions_intro">Android pyytää:</string>
     <string name="permission_local_network">Lähellä olevat laitteet: Clementine Remote löytää lähiverkossasi olevan Clementinen ja muodostaa siihen yhteyden.</string>

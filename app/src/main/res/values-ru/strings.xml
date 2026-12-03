@@ -97,6 +97,8 @@
     <string name="player_details">Текст песни и сведения</string>
     <string name="player_download_song">Скачать песню</string>
     <string name="player_volume_level">Громкость Clementine %1$d%%</string>
+    <!-- Accessibility label for the volume slider when playing on the phone. %1$d is the percentage, 0 to 100. -->
+    <string name="player_phone_volume_level">Громкость телефона, %1$d%%</string>
     <string name="player_volume_up">Повысить громкость</string>
     <string name="player_volume_down">Понизить громкость</string>
     <string name="details_tab">Сведения</string>
@@ -129,7 +131,7 @@
         <item quantity="many">%d активных скачиваний</item>
         <item quantity="other">%d активных скачиваний</item>
     </plurals>
-    <string name="download_noti_n_progress">Общий прогресс: %d %</string>
+    <string name="download_noti_n_progress">Общий прогресс: %d %%</string>
     <string name="download_noti_title_song">[Песня]</string>
     <string name="download_noti_title_album">[Альбом]</string>
     <string name="download_noti_title_playlist">[Плейлист]</string>
@@ -142,6 +144,8 @@
     </plurals>
     <string name="download_noti_complete">Скачивание завершено</string>
     <string name="download_noti_canceled">Скачивание отменено</string>
+    <!-- Shown on a download notification when the download fails with an unexpected error. -->
+    <string name="download_noti_error">Скачивание не удалось</string>
     <string name="download_noti_insufficient_space">Недостаточно места, скачивание прервано.</string>
     <string name="download_noti_forbidden">Скачивание запрещено. Активируйте его в настройках Clementine.</string>
     <string name="download_noti_not_local_network">Clementine принимает подключения только из своей локальной сети.</string>
@@ -226,7 +230,8 @@
     <string name="song_info_size">Размер</string>
     <string name="song_info_filename">Имя файла</string>
     <string name="song_info_rating">Рейтинг</string>
-    <string name="song_info_rated">Песня оценена на $stars$ звёзд</string>
+    <!-- TalkBack announcement after rating a song. %1$s is the rating out of 5, such as 3 or 3.5. -->
+    <string name="song_info_rated">Песня оценена на %1$s звёзд</string>
     <!-- TalkBack action on a rating star, rating the song half a star less, such as 3.5: the number is already written out. -->
     <string name="song_info_rate_half_stars">Оценить на %1$s звезды</string>
 
@@ -239,7 +244,6 @@
 
     <string name="menu_settings">Настройки</string>
     <string name="menu_search">Поиск</string>
-    <string name="menu_ban">Запретить</string>
     <string name="menu_download">Скачать</string>
     <string name="menu_download_playlist">Скачать плейлист</string>
 
@@ -252,10 +256,9 @@
 
     <string name="pref_volume_title">Использовать кнопки громкости</string>
     <string name="pref_volume_summary">Использовать кнопки громкости для контроля громкости Clementine.</string>
-    <string name="pref_trackno_title">Показывать номер трека</string>
-    <string name="pref_trackno_summary">Показывать или скрывать номера треков в плейлистах.</string>
     <string name="pref_lastfm_title">Last.fm</string>
-    <string name="pref_lastfm_summary">Включите, чтобы добавлять треки в избранное или запрещать их.</string>
+    <!-- Settings toggle subtitle under Last.fm. -->
+    <string name="pref_lastfm_summary">Показывать кнопку добавления песен в избранное.</string>
     <string name="pref_lower_volume_title">Понижать громкость</string>
     <string name="pref_lower_volume_summary">Понижать громкость при входящих / исходящих звонках.</string>
     <string name="pref_call_volume_title">Громкость при звонке</string>
@@ -330,7 +333,7 @@
     <string name="pref_dl_pl_artist_dir_title">Создавать подпапку с именем артиста</string>
     <string name="pref_dl_pl_artist_dir_summary">Создавать подпапку с именем артиста для каждого трека.</string>
     <string name="pref_dl_pl_album_dir_title">Создавать подпапку с именем альбома</string>
-    <string name="pref_dl_pl_album_dir_summary">Создавать подпапку с именем альбома внтури папки артиста для каждого трека.</string>
+    <string name="pref_dl_pl_album_dir_summary">Создавать подпапку с именем альбома внутри папки артиста для каждого трека.</string>
 
     <string name="file_dialog_set_dir">Выберите папку</string>
     <string name="file_dialog_not_writable">Каталог недоступен для записи</string>
@@ -398,6 +401,10 @@
     <string name="repeat_track">Повторять композицию</string>
     <string name="repeat_album">Повторять альбом</string>
     <string name="repeat_playlist">Повторять плейлист</string>
+    <!-- Repeat mode label: pauses after each track completes. -->
+    <string name="repeat_one_by_one">Останавливать после каждого трека</string>
+    <!-- Repeat mode label: plays only the beginning of each track. -->
+    <string name="repeat_intro">Вступительные треки</string>
     <string name="shuffle_off">Не перемешивать</string>
     <string name="shuffle_all">Перемешать все</string>
     <string name="shuffle_inside_album">Перемешать треки в этом альбоме</string>
@@ -405,7 +412,6 @@
 
 
     <string name="track_loved">Трек добавлен в избранное &lt;3</string>
-    <string name="track_banned">Трек запрещён :-(</string>
     <string name="permissions_required_title">Требуются разрешения</string>
     <string name="permissions_intro">Android запросит:</string>
     <string name="permission_local_network">Устройства поблизости: Clementine Remote находит Clementine в вашей локальной сети и связывается с ним.</string>

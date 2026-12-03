@@ -37,7 +37,6 @@
         <item quantity="few">%d активна преузимања</item>
         <item quantity="other">%d активних преузимања</item>
     </plurals>
-    <string name="download_noti_n_progress">Укупан напредак: %d %</string>
     <string name="download_noti_title_song">[Песма]</string>
     <string name="download_noti_title_album">[Албум]</string>
     <string name="download_noti_title_playlist">[Листа нумера]</string>
@@ -73,7 +72,6 @@
     <string name="song_info_size">Величина</string>
     <string name="song_info_filename">Име фајла</string>
     <string name="song_info_rating">Оцена</string>
-    <string name="song_info_rated">Песма оцењена са $stars$ звезда</string>
     <string name="connection_volume">Јачина звука</string>
     <string name="connection_version">Издање Клементине</string>
     <string name="connection_traffic">Саобраћај на/са (просек/сек)</string>
@@ -82,7 +80,6 @@
 
     <string name="menu_settings">Поставке</string>
     <string name="menu_search">Тражи</string>
-    <string name="menu_ban">Забрани</string>
     <string name="menu_download">Преузми</string>
     <string name="menu_download_playlist">Преузми листу нумера</string>
 
@@ -95,10 +92,7 @@
 
     <string name="pref_volume_title">Користи тастере за јачину звука</string>
     <string name="pref_volume_summary">Тастеро за јачину звука контролишу јачину звука Клементине.</string>
-    <string name="pref_trackno_title">Прикажи број нумере</string>
-    <string name="pref_trackno_summary">Прикажи/сакриј број нумере у листи нумера.</string>
     <string name="pref_lastfm_title">Ласт.фм</string>
-    <string name="pref_lastfm_summary">Активирајте да волите/забраните нумере.</string>
     <string name="pref_lower_volume_title">Утишај звук</string>
     <string name="pref_lower_volume_summary">Утишај звук по долазном/одлазном позиву.</string>
     <string name="pref_call_volume_title">Ниво јачине звука позива</string>
@@ -152,10 +146,7 @@
     <string name="pref_dl_pl_save_own_dir_title">Уписуј нумере у фасциклу листе</string>
     <string name="pref_dl_pl_save_own_dir_summary">Упис нумера у фасциклу именовану по листи нумера.</string>
     <string name="pref_dl_pl_artist_dir_title">Потфасцикла за извођача</string>
-    <string name="pref_dl_pl_artist_dir_summary">Направи потфасциклу за извођача за сваку нумеру.</string>
     <string name="pref_dl_pl_album_dir_title">Потфасцикла за албум</string>
-    <string name="pref_dl_pl_album_dir_summary">Направи потфасциклу за албум унутар фасцикле извођача за сваку нумеру.</string>
-
     <string name="file_dialog_set_dir">Изабери директоријум</string>
     <string name="file_dialog_not_writable">Директоријум није уписив</string>
     <string name="file_dialog_custom_paths_available">Одредите други</string>
@@ -221,7 +212,6 @@
 
 
     <string name="track_loved">Нумера вољена &lt;3</string>
-    <string name="track_banned">Нумера забрањена :-(</string>
     <string name="permissions_required_title">Потребне дозволе</string>
     <string name="notification_play">Пусти</string>
     <string name="notification_pause">Паузирај</string>

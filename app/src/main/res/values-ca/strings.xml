@@ -36,7 +36,6 @@
         <item quantity="one">%d baixada activa</item>
         <item quantity="other">%d baixades actives</item>
     </plurals>
-    <string name="download_noti_n_progress">Total en curs: %d%</string>
     <string name="download_noti_title_song">[Peça]</string>
     <string name="download_noti_title_album">[Àlbum]</string>
     <string name="download_noti_title_playlist">[Llista]</string>
@@ -71,7 +70,6 @@
     <string name="song_info_size">Mida</string>
     <string name="song_info_filename">Nom del fitxer</string>
     <string name="song_info_rating">Valoració</string>
-    <string name="song_info_rated">Nota de la peça $stars$ estrelles</string>
     <string name="connection_volume">Volum</string>
     <string name="connection_version">Versió del Clementine</string>
     <string name="connection_traffic">Velocitat (per segon) de pujada/baixada</string>
@@ -80,7 +78,6 @@
 
     <string name="menu_settings">Configuració</string>
     <string name="menu_search">Cerca</string>
-    <string name="menu_ban">Veta</string>
     <string name="menu_download">Baixa</string>
     <string name="menu_download_playlist">Baixa la llista</string>
 
@@ -93,10 +90,7 @@
 
     <string name="pref_volume_title">Feu servir les tecles del volum</string>
     <string name="pref_volume_summary">Empreu les tecles de volum per controlar el volum del Clementine.</string>
-    <string name="pref_trackno_title">Mostra el número de peça</string>
-    <string name="pref_trackno_summary">Mostra o amaga el número de peça de la llista de reproducció.</string>
     <string name="pref_lastfm_title">Last.fm</string>
-    <string name="pref_lastfm_summary">Activa l\'opció de vetar o marcar com a favorites</string>
     <string name="pref_lower_volume_title">Baixa el volum</string>
     <string name="pref_lower_volume_summary">Baixa el volum mentre es rebin o facin trucades.</string>
     <string name="pref_call_volume_title">Volum durant trucades</string>
@@ -152,10 +146,7 @@
     <string name="pref_dl_pl_save_own_dir_title">Baixa les peces en una carpeta</string>
     <string name="pref_dl_pl_save_own_dir_summary">Crea una carpeta amb el nom de la llista i hi desa les peces.</string>
     <string name="pref_dl_pl_artist_dir_title">Crea subcarpetes per artista</string>
-    <string name="pref_dl_pl_artist_dir_summary">Crea subcarpetes d\'artista per cada peça.</string>
     <string name="pref_dl_pl_album_dir_title">Crea subcarpetad\'àlbum</string>
-    <string name="pref_dl_pl_album_dir_summary">Crea una subcarpeta d\'àlbum dins de l\'artista per cada peça.</string>
-
     <string name="file_dialog_set_dir">Escolliu una carpeta</string>
     <string name="file_dialog_not_writable">No es pot escriure a la carpeta</string>
     <string name="file_dialog_custom_paths_available">Seleccioneu-ne una altra</string>
@@ -219,7 +210,6 @@
 
 
     <string name="track_loved">Peça favorita &lt;3</string>
-    <string name="track_banned">Peça vetada :-(</string>
     <string name="permissions_required_title">Permisos necessaris</string>
     <string name="notification_play">Reprodueix</string>
     <string name="notification_pause">Fes una pausa</string>

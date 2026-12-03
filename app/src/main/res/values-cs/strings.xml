@@ -52,7 +52,6 @@
         <item quantity="many">%d činných stahování</item>
         <item quantity="other">%d činných stahování</item>
     </plurals>
-    <string name="download_noti_n_progress">Celkový postup: %d %</string>
     <string name="download_noti_title_song">[Píseň]</string>
     <string name="download_noti_title_album">[Album]</string>
     <string name="download_noti_title_playlist">[Seznam skladeb]</string>
@@ -103,7 +102,6 @@
     <string name="song_info_size">Velikost</string>
     <string name="song_info_filename">Název souboru</string>
     <string name="song_info_rating">Hodnocení</string>
-    <string name="song_info_rated">Píseň hodnocena $stars$ hvězdičkami</string>
     <!-- TalkBack action on a rating star, rating the song half a star less, such as 3.5: the number is already written out. -->
     <string name="song_info_rate_half_stars">Hodnotit %1$s hvězdičky</string>
 
@@ -116,7 +114,6 @@
 
     <string name="menu_settings">Nastavení</string>
     <string name="menu_search">Hledat</string>
-    <string name="menu_ban">Zakázat</string>
     <string name="menu_download">Stahování</string>
     <string name="menu_download_playlist">Stáhnout seznam skladeb</string>
 
@@ -129,10 +126,7 @@
 
     <string name="pref_volume_title">Použít klávesy pro ovládání hlasitosti</string>
     <string name="pref_volume_summary">Použít klávesy pro ovládání hlasitosti Clementine.</string>
-    <string name="pref_trackno_title">Ukázat číslo skladby</string>
-    <string name="pref_trackno_summary">Ukázat nebo skrýt číslo skladby v seznamech skladeb.</string>
     <string name="pref_lastfm_title">Last.fm</string>
-    <string name="pref_lastfm_summary">Zapnout Oblíbit/Zakázat skladby.</string>
     <string name="pref_lower_volume_title">Snížit hlasitost</string>
     <string name="pref_lower_volume_summary">Snížit hlasitost při příchozím/odchozím hovoru.</string>
     <string name="pref_call_volume_title">Úroveň hlasitosti volání</string>
@@ -189,10 +183,7 @@
     <string name="pref_dl_pl_save_own_dir_title">Ukládat skladby ve složce se seznamy skladeb</string>
     <string name="pref_dl_pl_save_own_dir_summary">Vytvoří složku pojmenovanou po seznamu skladeb a skladby uloží tam.</string>
     <string name="pref_dl_pl_artist_dir_title">Vytvořit podsložku pro umělce</string>
-    <string name="pref_dl_pl_artist_dir_summary">Vytvořit podsložku pro umělce pro každou skladbu.</string>
     <string name="pref_dl_pl_album_dir_title">Vytvořit podsložku pro album</string>
-    <string name="pref_dl_pl_album_dir_summary">Vytvořit podsložku pro album uvnitř složky pro umělce pro každou skladbu.</string>
-
     <string name="file_dialog_set_dir">Vybrat adresář</string>
     <string name="file_dialog_not_writable">Adresář není zapisovatelný</string>
     <string name="file_dialog_custom_paths_available">Vybrat jiný</string>
@@ -261,7 +252,6 @@
 
 
     <string name="track_loved">Skladba je oblíbená &lt;3</string>
-    <string name="track_banned">Skladba je zakázaná :-(</string>
     <string name="permissions_required_title">Požadována oprávnění</string>
     <string name="not_local_network_title">Clementine odmítla spojení</string>
     <string name="not_local_network">Aplikace Clementine přijímá pouze připojení z místní sítě. Chcete-li se připojit z jiného místa, vypněte v nastavení pro síťové vzdálené ovládání volbu Povolit spojení pouze z místní sítě.</string>

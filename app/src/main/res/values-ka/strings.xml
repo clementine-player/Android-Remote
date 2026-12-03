@@ -45,11 +45,9 @@
     <string name="song_info_size">ზომა</string>
     <string name="song_info_filename">ფაილი</string>
     <string name="song_info_rating">შეფასება</string>
-    <string name="song_info_rated">სიმღერა შეფასებულია $stars$ ვარსკვლავით</string>
     <string name="connection_volume">ხმა</string>
     <string name="menu_settings">პარამეტრები</string>
     <string name="menu_search">ძებნა</string>
-    <string name="menu_ban">დაბლოკვა</string>
     <string name="menu_download_playlist">რეპერტუარის ჩამოტვირთვა</string>
 
     <string name="pref_cat_player">დამკვრელი</string>
@@ -59,8 +57,6 @@
 
     <string name="pref_volume_title">ხმის ღილაკების გამოყენებით</string>
     <string name="pref_volume_summary">Clementine ხმის დონის მართვისთვის ტელეფონის ხმის ღილაკების გამოყენება.</string>
-    <string name="pref_trackno_title">ჩანაწერის ნომრის ჩვენება</string>
-    <string name="pref_trackno_summary">ჩანაწერის ნომრის რეპერტუარში ჩვენება ან დამალვა.</string>
     <string name="pref_lastfm_title">Last.fm</string>
     <string name="pref_lower_volume_title">ხმის დაწევა</string>
     <string name="pref_lower_volume_summary">ხმის დაწევა შემომავალი / გამავალი ზარის დროს.</string>
@@ -108,7 +104,6 @@
 
 
     <string name="track_loved">ჩანაწერი საყვარელია &lt;3</string>
-    <string name="track_banned">ჩანაწერი დაიბლოკა :-(</string>
     <string name="notification_disconnect_keep_alive">კავშირი გაწყდა. შეეხეთ ხელახალი ცდისთვის.</string>
 
     <string name="fragment_title_connection">Clementine</string>

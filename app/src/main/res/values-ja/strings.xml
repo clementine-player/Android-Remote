@@ -35,7 +35,6 @@
     <plurals name="download_noti_n_downloads">
         <item quantity="other">%d のアクティブなダウンロード</item>
     </plurals>
-    <string name="download_noti_n_progress">全体の状況: %d %</string>
     <string name="download_noti_title_song">[曲]</string>
     <string name="download_noti_title_album">[アルバム]</string>
     <string name="download_noti_title_playlist">[プレイリスト]</string>
@@ -69,7 +68,6 @@
     <string name="song_info_size">サイズ</string>
     <string name="song_info_filename">ファイル名</string>
     <string name="song_info_rating">評価</string>
-    <string name="song_info_rated">曲の評価は $stars$ スター</string>
     <string name="connection_volume">音量</string>
     <string name="connection_version">Clementine バージョン</string>
     <string name="connection_traffic">トラフィックアップ / ダウン (平均 / 秒)</string>
@@ -78,7 +76,6 @@
 
     <string name="menu_settings">設定</string>
     <string name="menu_search">検索</string>
-    <string name="menu_ban">禁止</string>
     <string name="menu_download">ダウンロード</string>
     <string name="menu_download_playlist">プレイリストのダウンロード</string>
 
@@ -91,10 +88,7 @@
 
     <string name="pref_volume_title">音量キーを使用する</string>
     <string name="pref_volume_summary">Clementine の音量を調整するために、音量キーを使用します。</string>
-    <string name="pref_trackno_title">トラック番号を表示</string>
-    <string name="pref_trackno_summary">プレイリストのトラック番号を表示または非表示にします。</string>
     <string name="pref_lastfm_title">Last.fm</string>
-    <string name="pref_lastfm_summary">好き / 禁止トラックを有効にします。</string>
     <string name="pref_lower_volume_title">低音量</string>
     <string name="pref_lower_volume_summary">着信 / 発信時に音量を下げます。</string>
     <string name="pref_call_volume_title">呼び出し時の音量</string>
@@ -148,10 +142,7 @@
     <string name="pref_dl_pl_save_own_dir_title">プレイリスト フォルダーにトラックを保存</string>
     <string name="pref_dl_pl_save_own_dir_summary">プレイリストという名前のフォルダを作成して、そこにトラックが保存されます。</string>
     <string name="pref_dl_pl_artist_dir_title">アーティスト サブフォルダーを作成</string>
-    <string name="pref_dl_pl_artist_dir_summary">それぞれのトラックに、アーティストのサブフォルダーを作成します。</string>
     <string name="pref_dl_pl_album_dir_title">アルバム サブフォルダーを作成</string>
-    <string name="pref_dl_pl_album_dir_summary">それぞれのトラックのアーティスト内に、アルバムサブフォルダーを作成します。</string>
-
     <string name="file_dialog_set_dir">ディレクトリーの選択</string>
     <string name="file_dialog_not_writable">ディレクトリーに書き込みできません</string>
     <string name="file_dialog_custom_paths_available">他を選択</string>
@@ -213,7 +204,6 @@
 
 
     <string name="track_loved">好きなトラック &lt;3</string>
-    <string name="track_banned">トラックを禁止 :-(</string>
     <string name="permissions_required_title">アクセス許可が必要</string>
     <string name="notification_play">再生</string>
     <string name="notification_pause">一時停止</string>
