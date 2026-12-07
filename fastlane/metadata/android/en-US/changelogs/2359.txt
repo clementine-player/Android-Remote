@@ -1,0 +1,6 @@
+- Updated translations, thanks to our translators on Transifex.
+- Fixed Wi-Fi detection crashes when network info is missing or a VPN is active.
+- Song downloads safely handle missing metadata and control characters in filenames.
+- Improved mDNS server discovery reliability across IPv4/IPv6 networks and repeated scans.
+- Fixed crashes and duplicate entries when loading song lyrics.
+- And more fixes and improvements.
