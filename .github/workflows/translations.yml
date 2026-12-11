@@ -92,7 +92,7 @@ jobs:
         with:
           ref: master
           ssh-key: ${{ secrets.TX_KEY }}
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         if: env.TX_TOKEN != '' && env.HAS_TX_KEY == 'true'
       - name: Install the Transifex client
         if: env.TX_TOKEN != '' && env.HAS_TX_KEY == 'true'

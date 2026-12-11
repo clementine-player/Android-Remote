@@ -51,7 +51,7 @@ jobs:
           path: clementine-src
           sparse-checkout: ext/libclementine-remote
       - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: >
           uv run scripts/check-proto-drift.py
           app/src/main/proto/remotecontrolmessages.proto

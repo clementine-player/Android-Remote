@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
       # ruff and ty are pinned in pyproject.toml's dev group, so uv runs the
       # versions uv.lock has.
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: ruff check
         run: uv run ruff check --output-format github
       - name: ruff format

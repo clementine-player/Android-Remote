@@ -166,7 +166,7 @@ jobs:
           path: ${{ runner.temp }}/taken
 
       # The scripts' dependencies are in pyproject.toml and uv.lock.
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         if: steps.setup.outputs.cloud == 'true'
 
       # From the last release's, so a screen that looks the same stays the same file, and when
