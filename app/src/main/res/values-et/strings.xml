@@ -91,6 +91,8 @@
     <string name="player_details">Laulusõnad ja üksikasjad</string>
     <string name="player_download_song">Laadi lugu alla</string>
     <string name="player_volume_level">Clementine\'i helivaljus, %1$d%%</string>
+    <!-- Accessibility label for the volume slider when playing on the phone. %1$d is the percentage, 0 to 100. -->
+    <string name="player_phone_volume_level">Telefoni valjus, %1$d%%</string>
     <string name="player_volume_up">Heli valjemaks</string>
     <string name="player_volume_down">Heli vaiksemaks</string>
     <string name="details_tab">Üksiaksjad</string>
@@ -121,6 +123,7 @@
         <item quantity="one">%d aktiivne allalaadimine</item>
         <item quantity="other">%d aktiivset allalaadimist</item>
     </plurals>
+    <string name="download_noti_n_progress">Edenemine kokku: %d %%</string>
     <string name="download_noti_title_song">[Lugu]</string>
     <string name="download_noti_title_album">[Album]</string>
     <string name="download_noti_title_playlist">[Esitusloend]</string>
@@ -131,6 +134,8 @@
     </plurals>
     <string name="download_noti_complete">Allalaadimine on lõpetatud</string>
     <string name="download_noti_canceled">Allalaadimine on tühistatud</string>
+    <!-- Shown on a download notification when the download fails with an unexpected error. -->
+    <string name="download_noti_error">Allalaadimine ei õnnestunud</string>
     <string name="download_noti_insufficient_space">Pole piisavalt andmeruumi, katkestan allalaadimise.</string>
     <string name="download_noti_forbidden">Allalaadimine pole lubatud. Lülita see Clementine\'i seadistustes sisse.</string>
     <string name="download_noti_not_local_network">Clementine lubab ühendusi vaid kohtvõrgust.</string>
@@ -141,6 +146,9 @@
          right as it is. -->
     <string name="download_noti_too_many_wrong_auth_codes">Liiga mitu vale autentimiskoodi sisestust. Clementine ei kontrolli sellest telefonist päritud koode %s.</string>
     <string name="download_noti_not_mounted">Ühtegi andmeruumiseadet ei leidu!</string>
+    <!-- A download didn't start, because Download over, in Settings, doesn't allow the network the
+         phone is on. -->
+    <string name="download_noti_network_not_allowed">Allalaadimine pole selles võrgus lubatud</string>
     <string name="download_noti_transcoding">Kodeerin faile</string>
     <string name="download_noti_transcoding_subtitle">Palun oota</string>
 
@@ -151,6 +159,9 @@
     <string name="library_no_search_results">Ükski lugu ei vasta sinu otsingutingimustele!</string>
     <string name="library_sync_error">Muusikakogu sünkroonimine ei õnnestunud</string>
     <string name="library_title">Muusikakogu</string>
+    <!-- A folder at the top of the library holding Clementine's smart playlists, such as Newest
+         tracks, as Clementine's own library shows them. -->
+    <string name="library_smart_playlists">Nutikad esitusloendid</string>
     <string name="library_sync_action">Sünkrooni muusikakogu</string>
     <string name="library_add_to_playlist">Lisa esitusloendisse</string>
     <string name="library_add_to_queue">Lisa esitusjärjekorda</string>
@@ -207,6 +218,8 @@
     <string name="song_info_size">Suurus</string>
     <string name="song_info_filename">Failinimi</string>
     <string name="song_info_rating">Hinnang</string>
+    <!-- TalkBack announcement after rating a song. %1$s is the rating out of 5, such as 3 or 3.5. -->
+    <string name="song_info_rated">Laul hinnanguga %1$s tärni</string>
     <!-- TalkBack action on a rating star, rating the song half a star less, such as 3.5: the number is already written out. -->
     <string name="song_info_rate_half_stars">Hinda %1$s tärniga</string>
 
@@ -232,6 +245,8 @@
     <string name="pref_volume_title">Kasuta helivaljuse nuppe</string>
     <string name="pref_volume_summary">Kasuta helivaljuse nuppe Clementine\'i helivaljuse muutmiseks.</string>
     <string name="pref_lastfm_title">Last.fm</string>
+    <!-- Settings toggle subtitle under Last.fm. -->
+    <string name="pref_lastfm_summary">Näita nuppe, mis võimaldavad lugusid märkida meeldivaks</string>
     <string name="pref_lower_volume_title">Heli vaiksemaks</string>
     <string name="pref_lower_volume_summary">Helistamisel vähenda helivaljust</string>
     <string name="pref_call_volume_title">Kõne helivaljuse tase</string>
@@ -288,7 +303,10 @@
     <string name="pref_dl_pl_save_own_dir_title">Salvesta lood esitusloendi kausta</string>
     <string name="pref_dl_pl_save_own_dir_summary">Loob esitusloendi-nimelise kausta ja salvestab lood sinna.</string>
     <string name="pref_dl_pl_artist_dir_title">Loo esitajakohane alamkaust</string>
+    <string name="pref_dl_pl_artist_dir_summary">Lisa iga üksiku loo jaoks esitajakohane alamkaust.</string>
     <string name="pref_dl_pl_album_dir_title">Loo albumikohane alamkaust</string>
+    <string name="pref_dl_pl_album_dir_summary">Lisa iga üksiku loo jaoks esitaja kausta albumikohane alamkaust.</string>
+
     <string name="file_dialog_set_dir">Vali kaust</string>
     <string name="file_dialog_not_writable">Kaust pole kirjutatav</string>
     <string name="file_dialog_custom_paths_available">Vali muu</string>
@@ -349,6 +367,10 @@
     <string name="repeat_track">Korda lugu</string>
     <string name="repeat_album">Korda albumit</string>
     <string name="repeat_playlist">Korda esitusloendit</string>
+    <!-- Repeat mode label: pauses after each track completes. -->
+    <string name="repeat_one_by_one">Lõpeta esitus peale iga lugu</string>
+    <!-- Repeat mode label: plays only the beginning of each track. -->
+    <string name="repeat_intro">Sissejuhatavad lood</string>
     <string name="shuffle_off">Ära sega</string>
     <string name="shuffle_all">Sega kõik</string>
     <string name="shuffle_inside_album">Sega lood selles albumis</string>
@@ -420,11 +442,81 @@
     <!-- Music saved on the phone, as opposed to Clementine on the computer: the title of the tab's
          screen, and where the music plays from. -->
     <string name="sync_on_this_phone">Selles telefonis</string>
+    <!-- The tab with the music saved on the phone, as opposed to Clementine on the computer. Keep it
+         short: it's a tab label, under an icon, beside four others. -->
+    <string name="sync_on_phone_tab">Telefonis</string>
+    <!-- The same tab on a tablet. Keep it short, as for "On phone". -->
+    <string name="sync_on_tablet_tab">Tahvlis</string>
     <!-- On the connect screen, under On this phone: how many songs are saved on the phone. -->
     <plurals name="sync_connect_songs">
         <item quantity="one">%d lugu</item>
         <item quantity="other">%d lugu</item>
     </plurals>
+    <!-- On the connect screen while it connects, under On this phone: tapping it stops connecting
+         to Clementine. The placeholder is how many songs are saved on the phone. -->
+    <plurals name="sync_connect_stops">
+        <item quantity="one">Lõpetab ühendamise · %d lugu</item>
+        <item quantity="other">Lõpetab ühendamise · %d lugu</item>
+    </plurals>
+    <!-- A button in the dialog when connecting fails, and a shortcut on the app's icon: play the
+         music saved on the phone instead of connecting. -->
+    <string name="sync_play_on_phone">Esita selles telefonis</string>
+    <!-- At the top of the player while it plays the music saved on the phone, where it otherwise
+         says which playlist Clementine plays from. -->
+    <string name="sync_playing_on_this_phone">Esitamisel selles telefonis</string>
+    <!-- As "Playing on this phone", on a tablet. -->
+    <string name="sync_playing_on_this_tablet">Esitamisel selles tahvelarvutis</string>
+    <!-- As "On this phone", on a tablet: music saved on the tablet, as opposed to Clementine on the
+         computer. -->
+    <string name="sync_on_this_tablet">Selles tahvelarvutis</string>
+    <!-- Title of a sheet, and a button's label: choose where the music plays from, Clementine or
+         this phone. -->
+    <string name="sync_play_from">Esita asukohast</string>
+    <!-- In Play from, under Clementine or On this phone: it's playing the song the placeholder
+         names. -->
+    <string name="sync_play_from_playing">Esitamisel · %s</string>
+    <!-- In Play from, under Clementine or On this phone: it's paused on the song the placeholder
+         names. -->
+    <string name="sync_play_from_paused">Peatatud · %s</string>
+    <!-- Banner: the app can't connect to Clementine on the computer. -->
+    <string name="sync_not_reachable">Clementine pole leitav</string>
+    <!-- Banner, under "Clementine isn't reachable". -->
+    <string name="sync_playing_on_phone">Esitan seda, mis leidub selles telefonis</string>
+    <!-- Saves the music on the phone and keeps it up to date. -->
+    <string name="sync_keep">Säilita siin telefonis</string>
+    <!-- Heading of the things you chose to keep on the phone. -->
+    <string name="sync_kept">Säilib siin telefonis</string>
+    <!-- Shown for a moment after choosing Keep on this phone; the placeholder is an album, an
+         artist or a playlist. -->
+    <string name="sync_keeping">„%s“ jääb siia telefoni alles</string>
+    <!-- Something kept on the phone, while Clementine makes the list of its songs. -->
+    <string name="sync_preparing">Valmista ndmeid ette…</string>
+    <!-- Something kept on the phone that hasn't synced yet, because Clementine isn't reachable. -->
+    <string name="sync_waiting">Ootan Clementine\'i järgi</string>
+    <!-- How often something kept on the phone is updated from Clementine, short: never, so it
+         keeps the songs it has. -->
+    <string name="sync_kept_as_it_is">Säilita nagu on</string>
+    <!-- How much of something kept is on the phone: the number of songs, and their size, such as
+         "180 MB". -->
+    <plurals name="sync_songs_size">
+        <item quantity="one">%1$d lugu, %2$s</item>
+        <item quantity="other">%1$d lugu, %2$s</item>
+    </plurals>
+    <!-- Menu item: syncs what's kept on the phone with Clementine now. -->
+    <string name="sync_now">Sünkrooni kohe</string>
+    <!-- Menu item on something kept on the phone; asks first. -->
+    <string name="sync_remove">Eemalda sellest telefonist…</string>
+    <!-- Asks before removing something kept on the phone; the placeholder is its name. -->
+    <string name="sync_remove_confirm">Kas eemaldad „%s“ kaust\? Selle lood kustutatakse antud telefonist, kui just midagi muud neid ei kasuta.</string>
+    <!-- The button that removes something kept on the phone, after asking. -->
+    <string name="sync_remove_button">Eemalda</string>
+    <!-- Something kept on the phone that Clementine doesn't have any more, such as a deleted
+         playlist. Its songs stay on the phone. -->
+    <string name="sync_gone">Enam ei leidu Clementine\'ist</string>
+    <!-- Something kept on the phone whose sync was cut short, such as by losing the connection. -->
+    <string name="sync_failed">Sünkroonimise lõpetamine ei õnnestunud. Ühenduse taastumisel proovitakse uuesti.</string>
     <!-- Button: plays, on the phone, the songs of something kept on it, in order. -->
     <string name="sync_play">Esita</string>
-    </resources>
+    <!-- Button: plays, on the phone, the songs of something kept on it, in random order. -->
+    <string name="sync_shuffle">Sega</string>
+</resources>
