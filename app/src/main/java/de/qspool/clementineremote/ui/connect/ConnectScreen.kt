@@ -67,7 +67,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.qspool.clementineremote.BuildConfig
 import de.qspool.clementineremote.R
+import de.qspool.clementineremote.backend.pairing.PairingLink
 import de.qspool.clementineremote.ui.shell.Fold
 import de.qspool.clementineremote.ui.shell.foldAcross
 import de.qspool.clementineremote.ui.shell.isTablet
@@ -102,6 +104,18 @@ interface ConnectActions {
 
     /** Play what's on this phone, without Clementine: stops connecting, if it is. */
     fun onPlayOnPhone() {}
+
+    /** Pair with the Clementine at the address typed in, by typing the words it shows. */
+    fun onPairByWords() {}
+
+    /** Pair with the Clementine [dialog] is for, over [code], the words typed. */
+    fun onPairWithWords(dialog: ConnectDialog.PairByWords, code: String) {}
+
+    /** Pair with the Clementine whose code was scanned, as [link] says. */
+    fun onPairWithLink(link: PairingLink) {}
+
+    /** Open the camera, to scan Clementine's pairing code. */
+    fun onScanCode() {}
 }
 
 /**
@@ -118,6 +132,7 @@ fun ConnectScreen(viewModel: ConnectViewModel, actions: ConnectActions) {
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val dialog by viewModel.dialog.collectAsStateWithLifecycle()
     val onPhone by viewModel.onPhone.collectAsStateWithLifecycle()
+    val pairingWords by viewModel.pairingWords.collectAsStateWithLifecycle()
     ConnectContent(
         host = host,
         knownHosts = knownHosts,
@@ -127,8 +142,9 @@ fun ConnectScreen(viewModel: ConnectViewModel, actions: ConnectActions) {
         onHostChange = viewModel::setHost,
         actions = actions,
         onPhone = onPhone,
+        pairing = BuildConfig.TESTING_FEATURES,
     )
-    ConnectDialogs(dialog, actions, viewModel::dismissDialog)
+    ConnectDialogs(dialog, actions, pairingWords, viewModel::dismissDialog)
 }
 
 @Composable
@@ -143,9 +159,11 @@ internal fun ConnectContent(
     modifier: Modifier = Modifier,
     /** How many songs are saved on this phone, to play without Clementine; 0 for none. */
     onPhone: Int = 0,
+    /** Whether to offer pairing, which only builds with testing features have yet. */
+    pairing: Boolean = false,
 ) {
     val body = @Composable { bodyModifier: Modifier ->
-        Body(host, knownHosts, servers, searching, progress, onHostChange, actions, onPhone, bodyModifier)
+        Body(host, knownHosts, servers, searching, progress, onHostChange, actions, onPhone, pairing, bodyModifier)
     }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     BoxWithConstraints(
@@ -242,6 +260,7 @@ private fun Body(
     onHostChange: (String) -> Unit,
     actions: ConnectActions,
     onPhone: Int,
+    pairing: Boolean,
     modifier: Modifier,
 ) {
     val connecting = progress != null
@@ -294,6 +313,10 @@ private fun Body(
             }
         }
 
+        if (pairing) {
+            ScanHint(enabled = !connecting, onClick = actions::onScanCode)
+        }
+
         Column(
             Modifier.padding(horizontal = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -310,6 +333,15 @@ private fun Body(
                     modifier = Modifier.testTag("btnConnect"),
                 ) {
                     Text(stringResource(R.string.connectdialog_connect))
+                }
+            }
+            if (pairing) {
+                TextButton(
+                    onClick = actions::onPairByWords,
+                    enabled = host.isNotBlank() && !connecting,
+                    modifier = Modifier.testTag("btnTypeWords"),
+                ) {
+                    Text(stringResource(R.string.pairing_type_words))
                 }
             }
             if (progress != null) {
@@ -336,6 +368,33 @@ private fun Body(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
         )
+    }
+}
+
+/** How to pair: scan Clementine's code with the camera, which tapping this opens. */
+@Composable
+private fun ScanHint(enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).testTag("scanHint"),
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_qr_code),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Text(
+                stringResource(R.string.pairing_scan_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
     }
 }
 
