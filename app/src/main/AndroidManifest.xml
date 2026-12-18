@@ -37,13 +37,18 @@
     </queries>
 
     <!-- Back is handled in Compose (BackHandler), so it can be predictive everywhere. -->
+    <!-- Backup: only the device secrets of paired Clementines (PairingStore), so a phone restored
+         from a backup, or a new one set up from the old, connects without pairing again. Nothing
+         else the app keeps is backed up. -->
     <!-- usesCleartextTraffic: Clementine streams over plain HTTP on the local network (remote
          streaming), from an address that can't be named in a network security config. The
          remote protocol itself was always unencrypted. -->
     <application
         android:name="de.qspool.clementineremote.App"
         android:icon="@drawable/ic_launcher"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:largeHeap="true"
         android:hardwareAccelerated="true"
         android:supportsRtl="true"

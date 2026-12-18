@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: back up only PairingStore's preferences, only where the backup is
+     encrypted with the phone's screen lock. -->
+<full-backup-content>
+    <include domain="sharedpref" path="pairing.xml" requireFlags="clientSideEncryption" />
+</full-backup-content>

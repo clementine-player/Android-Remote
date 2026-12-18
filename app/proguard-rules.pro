@@ -7,3 +7,7 @@
 # protobuf-lite reads each message's fields by name, through reflection (title_ for title),
 # and R8 would otherwise rename or drop them. The library doesn't bring this rule itself.
 -keep class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
+
+# Bouncy Castle (the TLS connection to Clementine): parts of bcprov and bcutil that the app doesn't
+# use refer to JNDI, which Android doesn't have.
+-dontwarn javax.naming.**

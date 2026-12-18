@@ -1,0 +1,78 @@
+package de.qspool.clementineremote.backend.pairing
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONObject
+
+/** What a phone holds for one Clementine it has paired with. */
+class Pairing(
+    val serverId: String,
+    /** Names this phone's record in that Clementine. */
+    val deviceId: String,
+    /** The device secret its keys are derived from. */
+    val secret: ByteArray,
+    /** The key exchange group the secret came over, such as [PskSocket.X25519MLKEM768]. */
+    val deliveredOverGroup: Int,
+) {
+    /** The PSK for a new connection, with an identity of its own. */
+    fun newPsk(): Psk = Psk(RemoteKeys.newDeviceIdentity(secret), RemoteKeys.devicePsk(secret))
+}
+
+/**
+ * The device secrets this phone holds, one per server id, and the servers it has seen offer
+ * encryption. Kept in preferences of their own, which Android's backup includes, so that a new
+ * phone restored from a backup just works: see "Rules for clients" in Clementine's
+ * docs/remote-protocol.md. Never cleared because a handshake failed.
+ */
+class PairingStore(private val preferences: SharedPreferences) {
+
+    constructor(context: Context) : this(context.getSharedPreferences(FILE, Context.MODE_PRIVATE))
+
+    fun get(serverId: String): Pairing? {
+        val json = preferences.getString(PAIRED_PREFIX + serverId, null) ?: return null
+        return try {
+            val o = JSONObject(json)
+            val secret = Base64Url.decode(o.getString("secret"))?.takeIf { it.size == RemoteKeys.KEY_SIZE }
+                ?: return null
+            Pairing(serverId, o.getString("device_id"), secret, o.optInt("group"))
+        } catch (e: org.json.JSONException) {
+            null
+        }
+    }
+
+    /** Stores [pairing], replacing what this phone held for its server id. */
+    fun put(pairing: Pairing) {
+        val o = JSONObject()
+            .put("device_id", pairing.deviceId)
+            .put("secret", Base64Url.encode(pairing.secret))
+            .put("group", pairing.deliveredOverGroup)
+        // commit, not apply: nothing else may happen before the secret is safe.
+        preferences.edit()
+            .putString(PAIRED_PREFIX + pairing.serverId, o.toString())
+            .putBoolean(SEEN_TLS_PREFIX + pairing.serverId, true)
+            .commit()
+    }
+
+    /** Forgets the secret for [serverId], as when that Clementine says this phone was removed. */
+    fun forget(serverId: String) {
+        preferences.edit().remove(PAIRED_PREFIX + serverId).commit()
+    }
+
+    /** Notes that [serverId] offered encryption, after which this phone never uses the clear with it. */
+    fun markOffersTls(serverId: String) {
+        if (!offersTls(serverId)) preferences.edit().putBoolean(SEEN_TLS_PREFIX + serverId, true).apply()
+    }
+
+    fun offersTls(serverId: String): Boolean = preferences.getBoolean(SEEN_TLS_PREFIX + serverId, false)
+
+    /** The server ids this phone holds a secret for. */
+    fun serverIds(): List<String> =
+        preferences.all.keys.filter { it.startsWith(PAIRED_PREFIX) }.map { it.removePrefix(PAIRED_PREFIX) }
+
+    companion object {
+        /** The preferences file, which the backup rules name. */
+        const val FILE = "pairing"
+        private const val PAIRED_PREFIX = "paired:"
+        private const val SEEN_TLS_PREFIX = "offers_tls:"
+    }
+}

@@ -39,6 +39,12 @@ val syncRobolectricRuntimes by tasks.registering(Sync::class) {
 }
 
 android {
+    // Bouncy Castle's jars each carry their own multi-release metadata and licence files.
+    packaging {
+        resources {
+            excludes += setOf("META-INF/versions/**", "META-INF/LICENSE.md", "META-INF/BCRSA204.*")
+        }
+    }
     namespace = "de.qspool.clementineremote"
     compileSdk = 37
 
@@ -186,6 +192,9 @@ dependencies {
     // Plays what Clementine streams, when this phone is its speaker.
     implementation(libs.media3.exoplayer)
     implementation(libs.protobuf.javalite)
+    // TLS 1.3 with an external pre-shared key, which Android's own TLS can't do, for the encrypted
+    // connection to Clementine.
+    implementation(libs.bouncycastle.tls)
 
     // The UI moves to Jetpack Compose one screen at a time (see the plan's Phase 5).
     val composeBom = platform(libs.androidx.compose.bom)
