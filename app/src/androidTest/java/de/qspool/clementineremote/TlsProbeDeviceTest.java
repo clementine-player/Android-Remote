@@ -1,6 +1,5 @@
 package de.qspool.clementineremote;
 
-import android.net.PskKeyManager;
 import android.net.ssl.SSLSockets;
 import android.os.Build;
 import android.util.Log;
@@ -24,6 +23,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import javax.net.ssl.KeyManager;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManager;
 
@@ -43,16 +43,32 @@ public class TlsProbeDeviceTest {
     @Rule
     public final GrantPermissionRule permissions = AppPermissions.localNetwork();
 
-    /** Gives the PSK to the platform's TLS and to Conscrypt (which takes it duck-typed). */
-    @SuppressWarnings("deprecation")
-    private static final class Psk extends PskKeyManager {
-        @Override
+    /**
+     * Gives the PSK to the platform's TLS and to Conscrypt. Android's PskKeyManager is gone from
+     * the SDK (37), but Conscrypt takes any KeyManager with these methods (DuckTypedPSKKeyManager).
+     */
+    public static final class Psk implements KeyManager {
+        public String chooseServerKeyIdentityHint(Socket socket) {
+            return null;
+        }
+
+        public String chooseServerKeyIdentityHint(SSLEngine engine) {
+            return null;
+        }
+
         public String chooseClientKeyIdentity(String identityHint, Socket socket) {
             return TlsProbe.PSK_IDENTITY;
         }
 
-        @Override
+        public String chooseClientKeyIdentity(String identityHint, SSLEngine engine) {
+            return TlsProbe.PSK_IDENTITY;
+        }
+
         public SecretKey getKey(String identityHint, String identity, Socket socket) {
+            return new SecretKeySpec(TlsProbe.PSK, "RAW");
+        }
+
+        public SecretKey getKey(String identityHint, String identity, SSLEngine engine) {
             return new SecretKeySpec(TlsProbe.PSK, "RAW");
         }
     }
@@ -86,7 +102,7 @@ public class TlsProbeDeviceTest {
         Map<String, Object> env = new LinkedHashMap<>();
         env.put("event", "environment");
         StringBuilder providers = new StringBuilder();
-        for (Provider p : Security.getProviders()) providers.append(p.getName()).append(' ').append(p.getVersionStr()).append(';');
+        for (Provider p : Security.getProviders()) providers.append(p.getName()).append(' ').append(p.getVersion()).append(';');
         env.put("providers", providers.toString());
         SSLContext platform = SSLContext.getInstance("TLS");
         env.put("platform_tls_provider", platform.getProvider().getName());
