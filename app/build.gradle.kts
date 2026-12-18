@@ -42,7 +42,7 @@ android {
     // Bouncy Castle's jars (TlsProbeDeviceTest) each carry their own multi-release metadata.
     packaging {
         resources {
-            excludes += "META-INF/versions/**"
+            excludes += setOf("META-INF/versions/**", "META-INF/LICENSE.md", "META-INF/BCRSA204.*")
         }
     }
     namespace = "de.qspool.clementineremote"
