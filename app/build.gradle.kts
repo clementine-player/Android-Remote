@@ -237,6 +237,7 @@ dependencies {
     androidTestImplementation("org.bouncycastle:bctls-jdk18on:1.87")
     androidTestImplementation("org.bouncycastle:bcprov-jdk18on:1.87")
     androidTestImplementation("org.bouncycastle:bcutil-jdk18on:1.87")
+    androidTestImplementation("androidx.media3:media3-datasource-okhttp:1.11.1")
 }
 
 // Name each use of a deprecated Java API, as Kotlin's compiler does, rather than a note that some
