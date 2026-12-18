@@ -50,6 +50,14 @@ import de.qspool.clementineremote.backend.player.PlaylistManager;
 
 public class ClementinePbParser {
 
+    /**
+     * The oldest protocol version the app talks to: Clementine 1.3's. Fixed, not the proto's
+     * default, which moves up whenever the proto is updated from a newer Clementine. A newer
+     * server's version says nothing about what it can do: abilities come from the ServerFeature
+     * list in its INFO message.
+     */
+    static final int OLDEST_SERVER_VERSION = 21;
+
     private PlaylistManager mPlaylistManager;
 
     public ClementinePbParser() {
@@ -83,9 +91,8 @@ public class ClementinePbParser {
         try {
             Message msg = Message.parseFrom(bs);
 
-            // First check the proto version
-            if (!msg.hasVersion()
-                    || msg.getVersion() < Message.getDefaultInstance().getVersion()) {
+            // Only a Clementine older than 1.3 is turned away.
+            if (!msg.hasVersion() || msg.getVersion() < OLDEST_SERVER_VERSION) {
                 parsedElement = new ClementineMessage(ErrorMessage.OLD_PROTO);
             } else {
                 parsedElement = mutateState ? parseMsg(msg) : new ClementineMessage(msg);
