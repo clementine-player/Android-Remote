@@ -62,8 +62,20 @@ sealed interface ConnectDialog {
     /** Why the app asks for [permissions], before Android asks. */
     data class Permissions(val permissions: List<String>) : ConnectDialog
 
-    /** Pair with the Clementine at [host] and [port] by typing the words it shows; [name] is what to call it. */
-    data class PairByWords(val host: String, val port: Int, val name: String) : ConnectDialog
+    /**
+     * Pair with the Clementine at [host] and [port] by typing the words it shows; [name] is what to
+     * call it. [again] when this device was paired with it before.
+     */
+    data class PairByWords(val host: String, val port: Int, val name: String, val again: Boolean = false) : ConnectDialog
+
+    /**
+     * What answered at [host] and [port] as the paired Clementine [name] couldn't prove it's that
+     * Clementine, as after reinstalling it, or if it's something else pretending.
+     */
+    data class IdentityChanged(val host: String, val port: Int, val name: String) : ConnectDialog
+
+    /** The Clementine [name] at [host] and [port] says this device was removed from its paired devices. */
+    data class Removed(val host: String, val port: Int, val name: String) : ConnectDialog
 
     /**
      * A pairing code was scanned: pair with the Clementine it's from? With [replacing], the name
@@ -104,6 +116,25 @@ internal fun ConnectDialogs(
                 actions.onScanCode()
             },
         )
+        is ConnectDialog.IdentityChanged -> PairAgainDialog(
+            title = stringResource(R.string.pairing_identity_changed_title, dialog.name),
+            text = stringResource(R.string.pairing_identity_changed_text, dialog.name),
+            // Not pairing again is the safer answer here, so it's the one that stands out.
+            pairAgainStandsOut = false,
+            onDismiss = onDismiss,
+        ) {
+            onDismiss()
+            actions.onPairAgain(dialog.host, dialog.port, dialog.name)
+        }
+        is ConnectDialog.Removed -> PairAgainDialog(
+            title = stringResource(R.string.pairing_removed_title, dialog.name),
+            text = stringResource(R.string.pairing_removed_text, dialog.name),
+            pairAgainStandsOut = true,
+            onDismiss = onDismiss,
+        ) {
+            onDismiss()
+            actions.onPairAgain(dialog.host, dialog.port, dialog.name)
+        }
         is ConnectDialog.PairFromLink -> PairFromLinkDialog(dialog, onDismiss) {
             onDismiss()
             actions.onPairWithLink(dialog.link)
@@ -261,6 +292,41 @@ private fun PairFromLinkDialog(dialog: ConnectDialog.PairFromLink, onDismiss: ()
     )
 }
 
+/** Something changed about a pairing: offers to pair again, or not now. */
+@Composable
+private fun PairAgainDialog(
+    title: String,
+    text: String,
+    pairAgainStandsOut: Boolean,
+    onDismiss: () -> Unit,
+    onPairAgain: () -> Unit,
+) {
+    val pairAgain = @Composable {
+        val label = @Composable { Text(stringResource(R.string.pairing_pair_again)) }
+        if (pairAgainStandsOut) {
+            Button(onClick = onPairAgain, modifier = Modifier.testTag("btnPairAgain"), content = { label() })
+        } else {
+            TextButton(onClick = onPairAgain, modifier = Modifier.testTag("btnPairAgain"), content = { label() })
+        }
+    }
+    val notNow = @Composable {
+        val label = @Composable { Text(stringResource(R.string.pairing_not_now)) }
+        if (pairAgainStandsOut) {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("btnNotNow"), content = { label() })
+        } else {
+            Button(onClick = onDismiss, modifier = Modifier.testTag("btnNotNow"), content = { label() })
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text, Modifier.verticalScroll(rememberScrollState()).testTag("pairAgainText")) },
+        // The button that stands out goes last, where Material puts the confirming one.
+        confirmButton = if (pairAgainStandsOut) pairAgain else notNow,
+        dismissButton = if (pairAgainStandsOut) notNow else pairAgain,
+    )
+}
+
 /**
  * Pairing by hand: eight numbered boxes for the eight words Clementine shows, each ticked once it
  * holds one of them, with words to pick from for the box being typed in.
@@ -288,12 +354,12 @@ private fun PairByWordsSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                stringResource(R.string.pairing_words_title, dialog.name),
+                stringResource(if (dialog.again) R.string.pairing_again_title else R.string.pairing_words_title, dialog.name),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                stringResource(R.string.pairing_words_text),
+                stringResource(if (dialog.again) R.string.pairing_again_text else R.string.pairing_words_text),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

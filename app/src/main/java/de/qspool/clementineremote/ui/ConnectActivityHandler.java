@@ -58,6 +58,10 @@ public class ConnectActivityHandler extends Handler {
                             cd.connectionEnded();
                             cd.oldProtoVersion();
                             break;
+                        case IDENTITY_CHANGED:
+                            cd.connectionEnded();
+                            cd.identityChanged();
+                            break;
                         default:
                             cd.connectionEnded();
                             cd.noConnection();

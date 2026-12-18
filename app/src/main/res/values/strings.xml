@@ -620,4 +620,20 @@
     <string name="pairing_bad_link">This isn\'t a pairing code this version of the app can use. Scan the code in Clementine\'s Network Remote settings again.</string>
     <!-- No camera app to scan Clementine's code with. -->
     <string name="pairing_no_camera">There\'s no camera app on this device to scan the code with. Type the words instead.</string>
+    <!-- Title of the message shown when what answered at a paired Clementine's address couldn't prove it's that Clementine. %1$s is the computer's name or address. -->
+    <string name="pairing_identity_changed_title">%1$s\'s identity has changed</string>
+    <!-- Text of the same message. %1$s is the computer's name or address. -->
+    <string name="pairing_identity_changed_text">This isn\'t the %1$s this device paired with. If you reinstalled Clementine on %1$s, pair again.</string>
+    <!-- Title of the message shown when Clementine says this device was removed from its paired devices. %1$s is the computer's name or address. -->
+    <string name="pairing_removed_title">Removed from %1$s</string>
+    <!-- Text of the same message. %1$s is the computer's name or address. -->
+    <string name="pairing_removed_text">This device was removed from %1$s\'s paired devices. To use %1$s from this device again, pair it again.</string>
+    <!-- Button: pair this device with Clementine again. -->
+    <string name="pairing_pair_again">Pair again</string>
+    <!-- Button: close the message without pairing again. -->
+    <string name="pairing_not_now">Not now</string>
+    <!-- Title of the sheet where the pairing words are typed, when this device was paired with that Clementine before. %1$s is the computer's name or address. -->
+    <string name="pairing_again_title">Pair with %1$s again</string>
+    <!-- Text of the same sheet. -->
+    <string name="pairing_again_text">Type the words shown in Clementine\'s Network Remote settings, or scan its code with your camera.</string>
 </resources>
