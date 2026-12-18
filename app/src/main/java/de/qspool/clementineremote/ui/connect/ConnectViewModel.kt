@@ -99,6 +99,15 @@ class ConnectViewModel : ViewModel() {
         _onPhone.value = songs
     }
 
+    private val _pairingWords = MutableStateFlow<List<String>>(emptyList())
+
+    /** The words pairing codes are made of, in order, to suggest as they're typed; empty until read. */
+    val pairingWords: StateFlow<List<String>> = _pairingWords.asStateFlow()
+
+    fun setPairingWords(words: List<String>) {
+        _pairingWords.value = words
+    }
+
     val isConnecting: Boolean
         get() = _progress.value != null
 }

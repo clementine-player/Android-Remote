@@ -3,6 +3,7 @@ package de.qspool.clementineremote.backend.pairing
 import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONObject
+import java.util.Locale
 
 /** What a phone holds for one Clementine it has paired with. */
 class Pairing(
@@ -65,6 +66,20 @@ class PairingStore(private val preferences: SharedPreferences) {
 
     fun offersTls(serverId: String): Boolean = preferences.getBoolean(SEEN_TLS_PREFIX + serverId, false)
 
+    /**
+     * Notes that [serverId] answered at [host] and [port], as after pairing there, so that a
+     * connection to that address knows which secret to prove.
+     */
+    fun rememberAddress(serverId: String, host: String, port: Int) {
+        preferences.edit().putString(addressKey(host, port), serverId).apply()
+    }
+
+    /** The server id last seen at [host] and [port], if any. */
+    fun serverIdAt(host: String, port: Int): String? = preferences.getString(addressKey(host, port), null)
+
+    /** The pairing for the Clementine last seen at [host] and [port], if this phone holds one. */
+    fun pairingAt(host: String, port: Int): Pairing? = serverIdAt(host, port)?.let(::get)
+
     /** The server ids this phone holds a secret for. */
     fun serverIds(): List<String> =
         preferences.all.keys.filter { it.startsWith(PAIRED_PREFIX) }.map { it.removePrefix(PAIRED_PREFIX) }
@@ -74,5 +89,10 @@ class PairingStore(private val preferences: SharedPreferences) {
         const val FILE = "pairing"
         private const val PAIRED_PREFIX = "paired:"
         private const val SEEN_TLS_PREFIX = "offers_tls:"
+        private const val ADDRESS_PREFIX = "address:"
+
+        // Host names are case-insensitive; an IPv6 address has colons, so the port goes first.
+        private fun addressKey(host: String, port: Int) =
+            "$ADDRESS_PREFIX$port/${host.trim().lowercase(Locale.ROOT)}"
     }
 }

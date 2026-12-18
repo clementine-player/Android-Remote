@@ -105,7 +105,7 @@ class ConnectScreenTest {
         compose.setContent {
             val dialog by viewModel.dialog.collectAsState()
             ClementineTheme(dynamicColor = false) {
-                ConnectDialogs(dialog, actions(), viewModel::dismissDialog)
+                ConnectDialogs(dialog, actions(), onDismiss = viewModel::dismissDialog)
             }
         }
     }

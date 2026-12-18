@@ -56,4 +56,23 @@ class PairingStoreTest {
         // Having paired is having seen it offer encryption: the phone never goes back to the clear.
         assertTrue(store.offersTls("marvin"))
     }
+
+    @Test
+    fun remembersWhichServerAnsweredAtAnAddress() {
+        val store = PairingStore(context)
+        assertNull(store.pairingAt("192.168.1.20", 5500))
+        store.put(Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", secret, PskSocket.X25519MLKEM768))
+        store.rememberAddress("zem", "192.168.1.20", 5500)
+        store.rememberAddress("zem", "Zem.local", 5500)
+        store.rememberAddress("marvin", "fd00::20", 5500)
+
+        assertEquals("zem", store.pairingAt("192.168.1.20", 5500)!!.serverId)
+        assertEquals("zem", store.serverIdAt("zem.LOCAL", 5500))
+        assertEquals("marvin", store.serverIdAt("fd00::20", 5500))
+        // Another port is another Clementine, perhaps.
+        assertNull(store.serverIdAt("192.168.1.20", 5501))
+        // marvin answered there, but this phone holds no secret for it.
+        assertNull(store.pairingAt("fd00::20", 5500))
+        assertEquals(listOf("zem"), store.serverIds())
+    }
 }

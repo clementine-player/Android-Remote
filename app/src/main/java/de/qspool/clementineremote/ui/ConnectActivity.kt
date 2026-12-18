@@ -19,6 +19,7 @@ package de.qspool.clementineremote.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
@@ -32,6 +33,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -64,6 +66,12 @@ import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.downloader.DownloadManager
 import de.qspool.clementineremote.backend.mdns.ClementineMDnsDiscovery
 import de.qspool.clementineremote.backend.mediasession.ClementineMediaSessionNotification
+import de.qspool.clementineremote.backend.pairing.PairingClient
+import de.qspool.clementineremote.backend.pairing.PairingLink
+import de.qspool.clementineremote.backend.pairing.PairingResult
+import de.qspool.clementineremote.backend.pairing.PairingStore
+import de.qspool.clementineremote.backend.pairing.Psk
+import de.qspool.clementineremote.backend.pairing.RemoteKeys
 import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ReasonDisconnect
@@ -78,6 +86,7 @@ import de.qspool.clementineremote.utils.RetryWait
 import de.qspool.clementineremote.utils.Utilities
 import java.net.InetAddress
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -130,6 +139,11 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
 
     private lateinit var knownIps: MutableSet<String>
 
+    private val pairingStore by lazy { PairingStore(this) }
+
+    /** Pairing under way, if any. */
+    private var pairingJob: Job? = null
+
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         // Drawn wholly in Compose, which keeps clear of the system bars and the keyboard itself.
@@ -151,6 +165,10 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
 
         if (savedInstanceState == null) {
             takePlayOnPhone(intent)
+            takePairingLink(intent)
+        }
+        if (BuildConfig.TESTING_FEATURES) {
+            readPairingWords()
         }
 
         setContent {
@@ -166,6 +184,130 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takePlayOnPhone(intent)
+        takePairingLink(intent)
+    }
+
+    /**
+     * A pairing code scanned with the camera opens the app with its link: ask before pairing, as
+     * anything can show a code. Only with testing features, until pairing is released.
+     */
+    private fun takePairingLink(intent: Intent) {
+        val uri = intent.data
+        if (!BuildConfig.TESTING_FEATURES || intent.action != Intent.ACTION_VIEW || uri?.scheme != PairingLink.SCHEME) {
+            return
+        }
+        // Not connecting to the last Clementine while asking: this may be another.
+        doAutoConnect = false
+        val link = PairingLink.fromUri(uri.toString())
+        if (link == null) {
+            state.showDialog(ConnectDialog.Message(getString(R.string.pairing_failed_title), getString(R.string.pairing_bad_link)))
+            return
+        }
+        val replacing = if (pairingStore.get(link.serverId) != null) pairedName(link) else null
+        state.showDialog(ConnectDialog.PairFromLink(link, replacing))
+    }
+
+    /**
+     * What to call the Clementine [link] is for, which this phone is paired with: its network
+     * name if it was last connected to by that at one of the link's addresses, or else the first.
+     */
+    private fun pairedName(link: PairingLink): String {
+        val lastIp = preferences.getString(SharedPreferencesKeys.SP_KEY_IP, null)
+        val lastName = preferences.getString(SharedPreferencesKeys.SP_KEY_NAME, null)
+        return lastName?.takeIf { it.isNotEmpty() && lastIp in link.hosts } ?: link.hosts.first()
+    }
+
+    private fun readPairingWords() {
+        lifecycleScope.launch {
+            val words = withContext(Dispatchers.IO) {
+                assets.open(PAIRING_WORDS_ASSET).use { RemoteKeys.readPairingWords(it) }
+            }
+            state.setPairingWords(words.sorted())
+        }
+    }
+
+    override fun onPairByWords() {
+        val host = state.host.value.trim()
+        if (host.isEmpty()) {
+            return
+        }
+        val name = serverName?.takeIf { state.servers.value.any { it.name == serverName && it.host == host } } ?: host
+        state.showDialog(ConnectDialog.PairByWords(host, port(), name))
+    }
+
+    override fun onPairWithWords(dialog: ConnectDialog.PairByWords, code: String) {
+        val psk = Psk(RemoteKeys.PAIRING_IDENTITY, RemoteKeys.pairingKey(code))
+        // Pairing again with the Clementine at that address replaces this phone's record there.
+        val replaces = pairingStore.pairingAt(dialog.host, dialog.port)?.deviceId
+        pair(listOf(dialog.host), dialog.port, psk, expectedServerId = null, replaces)
+    }
+
+    override fun onPairWithLink(link: PairingLink) {
+        val psk = Psk(RemoteKeys.LINK_IDENTITY, RemoteKeys.linkKey(link.linkSecret))
+        pair(link.hosts, link.port, psk, link.serverId, pairingStore.get(link.serverId)?.deviceId)
+    }
+
+    override fun onScanCode() {
+        try {
+            startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+        } catch (_: ActivityNotFoundException) {
+            state.showDialog(ConnectDialog.Message(getString(R.string.pairing_failed_title), getString(R.string.pairing_no_camera)))
+        }
+    }
+
+    /**
+     * Pairs over [psk] with the Clementine at the first of [hosts] that takes it, and then connects
+     * to it there. Only the foreground pairs, so this does nothing once the activity is out of sight.
+     */
+    private fun pair(hosts: List<String>, port: Int, psk: Psk, expectedServerId: String?, replacesDeviceId: String?) {
+        if (isFinishing || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || hosts.isEmpty()) {
+            return
+        }
+        handler.removeCallbacks(autoConnectRunnable)
+        autoConnectName = null
+        canceled = false
+        pairingJob?.cancel()
+        state.showProgress(R.string.pairing_in_progress)
+        val clientName = deviceName()
+        pairingJob = lifecycleScope.launch {
+            val (host, result) = withContext(Dispatchers.IO) {
+                pairAtFirst(hosts) { PairingClient.pair(it, port, psk, clientName, expectedServerId, replacesDeviceId) }
+            }
+            pairingJob = null
+            state.hideProgress()
+            if (!canceled) {
+                paired(host, port, result)
+            }
+        }
+    }
+
+    private fun paired(host: String, port: Int, result: PairingResult) {
+        @StringRes val failure = when (result) {
+            is PairingResult.Paired -> {
+                pairingStore.put(result.pairing)
+                pairingStore.rememberAddress(result.pairing.serverId, host, port)
+                state.setHost(host)
+                serverName = null
+                preferences.edit { putString(SharedPreferencesKeys.SP_KEY_PORT, port.toString()) }
+                connect()
+                return
+            }
+            PairingResult.CantConnect -> R.string.pairing_cant_connect
+            PairingResult.CodeNotTaken -> R.string.pairing_code_not_taken
+            PairingResult.Refused -> R.string.pairing_refused
+            PairingResult.OtherServer -> R.string.pairing_other_server
+        }
+        state.showDialog(ConnectDialog.Message(getString(R.string.pairing_failed_title), getString(failure, host)))
+    }
+
+    /** This phone's name, for Clementine's list of paired devices. */
+    private fun deviceName(): String {
+        val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
+            Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME)
+        } else {
+            null
+        }
+        return name?.takeIf { it.isNotBlank() } ?: Build.MODEL
     }
 
     /** The app's shortcut plays what's on this phone, without connecting. */
@@ -381,6 +523,9 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     override fun onCancel() {
         autoConnectName = null
         canceled = true
+        // A pairing handshake under way can't be stopped, but what it says is ignored.
+        pairingJob?.cancel()
+        pairingJob = null
         // An attempt still under way blocks the connection thread until it times out: give up on
         // it now. Once connected, disconnecting does it.
         App.ClementineConnection?.abortConnecting()
@@ -690,5 +835,25 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         private const val SHORTCUT_PLAY_ON_PHONE = "play_on_phone"
         private const val ID_PLAYER_DIALOG = 1
         private const val AUTO_CONNECT_DELAY_MILLIS = 250L
+        private const val PAIRING_WORDS_ASSET = "pairingwords.txt"
+
+        /**
+         * Pairs by [pair] at each of [hosts] in turn, as a pairing link lists them, until one
+         * answers: a host that can't be reached, or that fails the handshake, may be an address
+         * the computer no longer has, or another computer. Says where it stopped, and how that
+         * went; a failed handshake comes before nothing answering, as more likely the reason.
+         */
+        internal fun pairAtFirst(hosts: List<String>, pair: (String) -> PairingResult): Pair<String, PairingResult> {
+            var failed: Pair<String, PairingResult>? = null
+            for (host in hosts) {
+                val result = pair(host)
+                when (result) {
+                    PairingResult.CantConnect -> if (failed == null) failed = host to result
+                    PairingResult.CodeNotTaken -> if (failed?.second != PairingResult.CodeNotTaken) failed = host to result
+                    else -> return host to result
+                }
+            }
+            return failed ?: (hosts.first() to PairingResult.CantConnect)
+        }
     }
 }

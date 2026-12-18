@@ -91,9 +91,12 @@ android {
     buildTypes {
         debug {
             buildConfigField("boolean", "TESTING_FEATURES", "true")
+            // For the manifest: links that open features still being built go nowhere without them.
+            resValue("bool", "testing_features", "true")
         }
         release {
             buildConfigField("boolean", "TESTING_FEATURES", testingFeatures.toString())
+            resValue("bool", "testing_features", testingFeatures.toString())
             // F-Droid removes the signingConfigs block before building, and signs with its own key.
             signingConfigs.findByName("release")?.takeIf { it.storeFile != null }?.let { signingConfig = it }
             isMinifyEnabled = true
@@ -104,6 +107,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        resValues = true
         compose = true
     }
 

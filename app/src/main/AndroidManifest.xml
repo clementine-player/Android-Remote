@@ -70,6 +70,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Pairing codes scanned with the camera open the app through this link. Only in builds with
+             testing features until pairing is released: elsewhere the alias is disabled, so the
+             link opens nothing. -->
+        <activity-alias android:name=".ui.PairingLinkActivity"
+                        android:targetActivity=".ui.ConnectActivity"
+                        android:enabled="@bool/testing_features"
+                        android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="clementine-remote" android:host="pair" />
+            </intent-filter>
+        </activity-alias>
         <activity android:name=".ui.MainActivity"
                   android:exported="false"
                   android:launchMode="singleTop" />
