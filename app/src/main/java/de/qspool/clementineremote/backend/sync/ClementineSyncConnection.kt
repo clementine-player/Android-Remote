@@ -21,6 +21,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
+import java.net.URI
+import java.net.URISyntaxException
 import java.net.URL
 
 /**
@@ -82,7 +84,8 @@ class ClementineSyncConnection(
     override fun open(path: String): InputStream = open(path, offset = 0L, ifRange = null).stream
 
     override fun open(path: String, offset: Long, ifRange: String?): OpenedSyncStream {
-        val url = Renderer.resolve(path, server()) ?: throw IOException("Not connected")
+        val url = resolveOnServer(path, server())
+            ?: throw IOException("Not a download from the connected Clementine: $path")
         val connection = openHttp(url, offset, ifRange)
         val code = connection.responseCode
         if (offset > 0 && code == 416) {
@@ -129,6 +132,8 @@ class ClementineSyncConnection(
 
     private fun openHttp(url: String, offset: Long, ifRange: String?): HttpURLConnection {
         val connection = URL(url).openConnection() as HttpURLConnection
+        // A redirect could send the download anywhere, so only Clementine's own answer counts.
+        connection.instanceFollowRedirects = false
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
         if (offset > 0) {
@@ -140,10 +145,32 @@ class ClementineSyncConnection(
         return connection
     }
 
-    private companion object {
+    companion object {
+        /**
+         * Where to fetch [path] from: the computer Clementine is on, or nowhere. Sync only ever
+         * downloads from the Clementine it's connected to, so an absolute URL counts only when it
+         * is http on that same host. Another port there reaches nothing the connection itself
+         * couldn't, so it's allowed. Another host, another scheme or a user name is refused rather
+         * than fetched.
+         */
+        fun resolveOnServer(path: String, server: InetSocketAddress?): String? {
+            val url = Renderer.resolve(path, server) ?: return null
+            val base = Renderer.resolve("/", server) ?: return null
+            return try {
+                val target = URI(url)
+                val own = URI(base)
+                val sameServer = target.scheme.equals("http", ignoreCase = true) &&
+                    target.rawUserInfo == null &&
+                    target.host.equals(own.host, ignoreCase = true)
+                if (sameServer) url else null
+            } catch (e: URISyntaxException) {
+                null
+            }
+        }
+
         /** Resolving a big artist or playlist takes Clementine a moment. */
-        const val MANIFEST_TIMEOUT_MS = 60_000L
-        const val CONNECT_TIMEOUT_MS = 10_000
-        const val READ_TIMEOUT_MS = 30_000
+        private const val MANIFEST_TIMEOUT_MS = 60_000L
+        private const val CONNECT_TIMEOUT_MS = 10_000
+        private const val READ_TIMEOUT_MS = 30_000
     }
 }
