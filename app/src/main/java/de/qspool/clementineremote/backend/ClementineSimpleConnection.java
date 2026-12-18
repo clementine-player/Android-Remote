@@ -28,6 +28,8 @@ import java.net.SocketAddress;
 import java.net.SocketTimeoutException;
 import java.util.concurrent.TimeUnit;
 
+import de.qspool.clementineremote.App;
+import de.qspool.clementineremote.backend.pairing.PairedConnections;
 import de.qspool.clementineremote.backend.pb.ClementineMessage;
 import de.qspool.clementineremote.backend.pb.ClementineMessage.ErrorMessage;
 import de.qspool.clementineremote.backend.pb.ClementinePbParser;
@@ -54,6 +56,9 @@ public class ClementineSimpleConnection {
     // frame bytes.
     private final Object mWriteLock = new Object();
 
+    // Whether the last attempt to connect failed in the TLS handshake with a paired Clementine.
+    private volatile boolean mHandshakeFailed;
+
     // Protocol buffer data
     private final ClementinePbParser mClementinePbParser = new ClementinePbParser();
 
@@ -79,7 +84,8 @@ public class ClementineSimpleConnection {
             return false;
         }
         SocketAddress socketAddress = new InetSocketAddress(message.getIp(), message.getPort());
-        Socket socket = new Socket();
+        mHandshakeFailed = false;
+        Socket socket = PairedConnections.socketFor(App.getApp(), message.getIp(), message.getPort());
         synchronized (mSocketLock) {
             mSocket = socket;
             mIn = null;
@@ -109,11 +115,20 @@ public class ClementineSimpleConnection {
                 return false;
             }
         } catch (IOException e) {
+            mHandshakeFailed = PairedConnections.isHandshakeFailure(e);
             closeSocket();
             return false;
         }
 
         return true;
+    }
+
+    /**
+     * Whether the last attempt to connect failed in the TLS handshake with a Clementine this phone
+     * paired with: whatever answered there couldn't prove it's that Clementine.
+     */
+    public boolean handshakeFailed() {
+        return mHandshakeFailed;
     }
 
     /**

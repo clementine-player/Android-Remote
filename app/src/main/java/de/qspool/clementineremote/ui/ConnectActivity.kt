@@ -235,6 +235,35 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         state.showDialog(ConnectDialog.PairByWords(host, port(), name))
     }
 
+    override fun onPairAgain(host: String, port: Int, name: String) {
+        state.showDialog(ConnectDialog.PairByWords(host, port, name, again = true))
+    }
+
+    /**
+     * What to call the Clementine at [host]: its network name, if it was picked by that or was
+     * last connected to there, or else the address.
+     */
+    private fun nameOf(host: String): String {
+        serverName?.takeIf { it.isNotEmpty() }?.let { return it }
+        val lastName = preferences.getString(SharedPreferencesKeys.SP_KEY_NAME, null)
+        val lastIp = preferences.getString(SharedPreferencesKeys.SP_KEY_IP, null)
+        return lastName?.takeIf { it.isNotEmpty() && lastIp == host } ?: host
+    }
+
+    /**
+     * What answered at a paired Clementine's address failed the handshake: say so calmly, and
+     * offer to pair again. Nothing is forgotten, and the clear is never tried instead.
+     */
+    fun identityChanged() {
+        autoConnectName = null
+        failedAutoConnectTarget = null
+        if (isFinishing || canceled) {
+            return
+        }
+        val host = state.host.value
+        state.showDialog(ConnectDialog.IdentityChanged(host, port(), nameOf(host)))
+    }
+
     override fun onPairWithWords(dialog: ConnectDialog.PairByWords, code: String) {
         val psk = Psk(RemoteKeys.PAIRING_IDENTITY, RemoteKeys.pairingKey(code))
         // Pairing again with the Clementine at that address replaces this phone's record there.
@@ -730,6 +759,8 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
             val reason = clementineMessage.message.responseDisconnect.reasonDisconnect
             if (reason == ReasonDisconnect.Wrong_Auth_Code || reason == ReasonDisconnect.Not_Authenticated) {
                 state.showDialog(ConnectDialog.AuthCode)
+            } else if (reason == ReasonDisconnect.Device_Forgotten) {
+                deviceForgotten()
             } else if (reason == ReasonDisconnect.Not_Local_Network) {
                 state.showDialog(
                     ConnectDialog.Message(getString(R.string.not_local_network_title), getString(R.string.not_local_network)),
@@ -745,6 +776,18 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
                 )
             }
         }
+    }
+
+    /**
+     * Clementine says it removed this device from its paired devices. Only believed over this
+     * device's own pairing, which only that Clementine can answer: then the secret is forgotten.
+     */
+    private fun deviceForgotten() {
+        val host = state.host.value
+        val port = port()
+        val pairing = pairingStore.pairingAt(host, port) ?: return
+        pairingStore.forget(pairing.serverId)
+        state.showDialog(ConnectDialog.Removed(host, port, nameOf(host)))
     }
 
     @Deprecated("Deprecated in Java")

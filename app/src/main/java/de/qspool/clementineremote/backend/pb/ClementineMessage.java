@@ -22,7 +22,14 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgT
 
 public class ClementineMessage {
 
-    public enum ErrorMessage {NONE, INVALID_DATA, OLD_PROTO, KEEP_ALIVE_TIMEOUT, NO_CONNECTION, IO_EXCEPTION, TIMEOUT}
+    /**
+     * What went wrong. IDENTITY_CHANGED: what answered at a paired Clementine's address couldn't
+     * prove it's that Clementine.
+     */
+    public enum ErrorMessage {
+        NONE, INVALID_DATA, OLD_PROTO, KEEP_ALIVE_TIMEOUT, NO_CONNECTION, IO_EXCEPTION, TIMEOUT,
+        IDENTITY_CHANGED
+    }
 
     private Message mMessage;
 

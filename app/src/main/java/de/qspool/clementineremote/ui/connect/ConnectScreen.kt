@@ -116,6 +116,9 @@ interface ConnectActions {
 
     /** Open the camera, to scan Clementine's pairing code. */
     fun onScanCode() {}
+
+    /** Pair again with the Clementine [name] at [host] and [port], by its words or its code. */
+    fun onPairAgain(host: String, port: Int, name: String) {}
 }
 
 /**

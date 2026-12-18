@@ -211,7 +211,8 @@ public class ClementinePlayerConnection extends ClementineSimpleConnection
             fireOnConnectionStatusChanged(ConnectionStatus.CONNECTED);
 
         } else {
-            sendUiMessage(new ClementineMessage(ErrorMessage.NO_CONNECTION));
+            sendUiMessage(new ClementineMessage(
+                    handshakeFailed() ? ErrorMessage.IDENTITY_CHANGED : ErrorMessage.NO_CONNECTION));
             fireOnConnectionStatusChanged(ConnectionStatus.NO_CONNECTION);
             connected = false;
         }
