@@ -66,10 +66,24 @@ public class ClementinePbParserTest {
     }
 
     @Test
-    public void rejectsOldProtocolVersion() {
+    public void rejectsClementineOlderThan13() {
         Message.Builder msg = message(MsgType.PLAY)
-                .setVersion(Message.getDefaultInstance().getVersion() - 1);
+                .setVersion(ClementinePbParser.OLDEST_SERVER_VERSION - 1);
         assertEquals(ErrorMessage.OLD_PROTO, parse(msg).getErrorMessage());
+        assertEquals(ErrorMessage.OLD_PROTO, parse(message(MsgType.PLAY).clearVersion()).getErrorMessage());
+    }
+
+    @Test
+    public void acceptsEveryClementineSince13() {
+        // Clementine 1.3 and 1.4 send 21, and newer ones more. The proto's default goes up when
+        // it's updated from a newer Clementine, and that mustn't turn released ones away.
+        assertEquals(21, ClementinePbParser.OLDEST_SERVER_VERSION);
+        for (int version : new int[]{21, 23, 24, 1000}) {
+            App.Clementine.setState(Clementine.State.STOP);
+            ClementineMessage result = parse(message(MsgType.PLAY).setVersion(version));
+            assertFalse("version " + version, result.isErrorMessage());
+            assertEquals("version " + version, Clementine.State.PLAY, App.Clementine.getState());
+        }
     }
 
     @Test
