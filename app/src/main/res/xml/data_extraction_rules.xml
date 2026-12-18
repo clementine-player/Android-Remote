@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer: back up, and move to a new phone, only PairingStore's preferences, and
+     back them up only where the backup is end-to-end encrypted with the phone's screen lock. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="sharedpref" path="pairing.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="pairing.xml" />
+    </device-transfer>
+</data-extraction-rules>

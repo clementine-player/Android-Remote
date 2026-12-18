@@ -1,0 +1,59 @@
+package de.qspool.clementineremote.backend.pairing
+
+import androidx.test.core.app.ApplicationProvider
+import android.content.Context
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** The phone keeps one device secret per Clementine, in the preferences the backup rules name. */
+@RunWith(RobolectricTestRunner::class)
+class PairingStoreTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val secret = ByteArray(32) { it.toByte() }
+
+    @Test
+    fun keepsAPairingPerServerId() {
+        val store = PairingStore(context)
+        store.put(Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", secret, PskSocket.X25519MLKEM768))
+        store.put(Pairing("marvin", "BBBBBBBBBBBBBBBBBBBBBB", ByteArray(32), PskSocket.X25519))
+
+        // Read back from the file, as after a restart or a restore.
+        val again = PairingStore(context.getSharedPreferences(PairingStore.FILE, Context.MODE_PRIVATE))
+        val zem = again.get("zem")!!
+        assertEquals("AAAAAAAAAAAAAAAAAAAAAA", zem.deviceId)
+        assertArrayEquals(secret, zem.secret)
+        assertEquals(PskSocket.X25519MLKEM768, zem.deliveredOverGroup)
+        assertEquals(setOf("zem", "marvin"), again.serverIds().toSet())
+        assertNull(again.get("someone-else"))
+    }
+
+    @Test
+    fun pairingAgainReplacesTheSecret() {
+        val store = PairingStore(context)
+        store.put(Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", ByteArray(32), PskSocket.X25519))
+        store.put(Pairing("zem", "CCCCCCCCCCCCCCCCCCCCCC", secret, PskSocket.X25519MLKEM768))
+        assertEquals("CCCCCCCCCCCCCCCCCCCCCC", store.get("zem")!!.deviceId)
+        assertEquals(listOf("zem"), store.serverIds())
+    }
+
+    @Test
+    fun aServerThatOfferedTlsIsRememberedAfterItsSecretIsForgotten() {
+        val store = PairingStore(context)
+        assertFalse(store.offersTls("zem"))
+        store.markOffersTls("zem")
+        assertTrue(store.offersTls("zem"))
+
+        store.put(Pairing("marvin", "AAAAAAAAAAAAAAAAAAAAAA", secret, 0))
+        store.forget("marvin")
+        assertNull(store.get("marvin"))
+        // Having paired is having seen it offer encryption: the phone never goes back to the clear.
+        assertTrue(store.offersTls("marvin"))
+    }
+}
