@@ -39,6 +39,12 @@ val syncRobolectricRuntimes by tasks.registering(Sync::class) {
 }
 
 android {
+    // Bouncy Castle's jars (TlsProbeDeviceTest) each carry their own multi-release metadata.
+    packaging {
+        resources {
+            excludes += "META-INF/versions/**"
+        }
+    }
     namespace = "de.qspool.clementineremote"
     compileSdk = 37
 
@@ -226,6 +232,11 @@ dependencies {
     // InputManager.getInstance(), which Android 17 removed: every Compose test fails with
     // NoSuchMethodException. 3.7 uses the public API.
     androidTestImplementation(libs.androidx.test.espresso.core)
+    // TLS capability probe (TlsProbeDeviceTest) only.
+    androidTestImplementation("org.conscrypt:conscrypt-android:2.10.0")
+    androidTestImplementation("org.bouncycastle:bctls-jdk18on:1.87")
+    androidTestImplementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    androidTestImplementation("org.bouncycastle:bcutil-jdk18on:1.87")
 }
 
 // Name each use of a deprecated Java API, as Kotlin's compiler does, rather than a note that some
