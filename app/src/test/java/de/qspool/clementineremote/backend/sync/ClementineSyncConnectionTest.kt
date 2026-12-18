@@ -9,6 +9,8 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,6 +87,67 @@ class ClementineSyncConnectionTest {
 
         assertEquals("/d/token/1", conn.open("/d/token/1").use { String(it.readBytes()) })
         assertThrows(IOException::class.java) { conn.open("/gone") }
+    }
+
+    @Test
+    fun fetchesOnlyFromTheConnectedClementine() {
+        val server = InetSocketAddress(InetAddress.getByName("192.168.1.20"), 5500)
+        fun resolve(path: String) = ClementineSyncConnection.resolveOnServer(path, server)
+
+        assertEquals("http://192.168.1.20:5500/d/t/1", resolve("/d/t/1"))
+        assertEquals("http://192.168.1.20:5500/d/t/1", resolve("http://192.168.1.20:5500/d/t/1"))
+        assertEquals("http://192.168.1.20:8080/d/t/1", resolve("http://192.168.1.20:8080/d/t/1"))
+        // Another host or scheme, or a user name, isn't Clementine's computer.
+        assertNull(resolve("http://192.168.1.21:5500/d/t/1"))
+        assertNull(resolve("http://clementine.example.org:5500/d/t/1"))
+        assertNull(resolve("https://192.168.1.20:5500/d/t/1"))
+        assertNull(resolve("file:///sdcard/Music/a.mp3"))
+        assertNull(resolve("http://me@192.168.1.20:5500/d/t/1"))
+        // A path that climbs out of its host doesn't get past it either.
+        assertNull(resolve("//192.168.1.21:5500/d/t/1"))
+        assertNull(ClementineSyncConnection.resolveOnServer("/d/t/1", null))
+    }
+
+    @Test
+    fun refusesAnotherHostsUrlWithoutFetchingIt() {
+        val http = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        var asked = false
+        http.createContext("/") { exchange ->
+            asked = true
+            exchange.sendResponseHeaders(200, -1)
+            exchange.close()
+        }
+        http.start()
+        server = http
+        // Clementine is somewhere else; the manifest points at this other server.
+        val conn = connection({ emptyList() }, InetSocketAddress(InetAddress.getByName("192.0.2.1"), 5500))
+
+        assertThrows(IOException::class.java) {
+            conn.open("http://127.0.0.1:${http.address.port}/d/token/1")
+        }
+        assertFalse(asked)
+    }
+
+    @Test
+    fun doesntFollowRedirects() {
+        val http = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        var followed = false
+        http.createContext("/d/") { exchange ->
+            exchange.responseHeaders.add("Location", "/elsewhere")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        http.createContext("/elsewhere") { exchange ->
+            followed = true
+            exchange.sendResponseHeaders(200, -1)
+            exchange.close()
+        }
+        http.start()
+        server = http
+        val conn = connection({ emptyList() }, InetSocketAddress(InetAddress.getLoopbackAddress(), http.address.port))
+
+        assertThrows(IOException::class.java) { conn.open("/d/token/1") }
+        assertFalse(followed)
     }
 
     @Test
