@@ -1018,7 +1018,8 @@ message SyncItem {
   // 0 until a conversion has finished.
   optional int64 size_bytes = 6;
   optional SyncDelivery delivery = 7;
-  // Unset for songs without a cover.
+  // Unset for songs without a cover, and for songs whose cover is in their
+  // own file, which the client reads from there.
   optional SyncArt art = 8;
 }
 
@@ -1077,9 +1078,7 @@ message ResponseReportPlays {
 
 // The message itself
 message Message {
-  // The app keeps 21, the version of the Clementine releases it supports:
-  // it turns away servers older than its own version.
-  optional int32 version = 1 [default = 21];
+  optional int32 version = 1 [default = 23];
   optional MsgType type = 2
       [default = UNKNOWN];  // What data is in the message?
 
