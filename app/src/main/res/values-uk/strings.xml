@@ -28,6 +28,18 @@
     <string name="playlist_clear">Спорожнити список відтворення</string>
     <string name="playlist_clear_content">У результаті виконання цієї дії зі списку відтворення буде вилучено усі композиції. Виконати дію?</string>
     <string name="playlist_clear_confirm">Спорожнити список відтворення</string>
+    <plurals name="queue_songs">
+        <item quantity="one">%d композиція</item>
+        <item quantity="few">%d композиції</item>
+        <item quantity="many">%d композицій</item>
+        <item quantity="other">%d композиція</item>
+    </plurals>
+    <plurals name="queue_selected">
+        <item quantity="one">%d позначено</item>
+        <item quantity="few">%d позначено</item>
+        <item quantity="many">%d позначено</item>
+        <item quantity="other">%d позначено</item>
+    </plurals>
     <string name="downloads_empty">Немає отриманих даних!</string>
     <string name="downloaded_songs">Отримані композиції — натисніть, щоб відтворити</string>
     <string name="downloads_title">Отримання даних</string>
@@ -231,6 +243,13 @@
     <string name="player_download_what_album">Альбом</string>
     <string name="player_download_what_playlist">Список композицій</string>
 
+    <!-- On the connect screen, under On this phone: how many songs are saved on the phone. -->
+    <plurals name="sync_connect_songs">
+        <item quantity="one">%d композиція</item>
+        <item quantity="few">%d композиції</item>
+        <item quantity="many">%d композицій</item>
+        <item quantity="other">%d композиція</item>
+    </plurals>
     <!-- Button: plays, on the phone, the songs of something kept on it, in order. -->
     <string name="sync_play">Пуск</string>
     </resources>
