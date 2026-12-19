@@ -14,6 +14,9 @@ analytics, advertising or tracking, and it doesn't send anything to us.
 - **Phone state.** If you allow it, the app notices incoming and outgoing calls so it can
   lower or pause Clementine's volume. Call information is used on the device and is never
   stored or sent anywhere.
+- **Camera.** If you allow it, the app uses the camera to scan the pairing code Clementine
+  shows. It only reads the code in the picture, on the device; pictures aren't kept or sent
+  anywhere.
 - **Notifications** show playback controls and download progress.
 - **Other apps.** Automation apps such as Tasker can use the app as a plugin, to control
   Clementine through it. They can only do that if you set them up to.

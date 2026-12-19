@@ -82,6 +82,9 @@ sealed interface ConnectDialog {
      * of that Clementine, this device is paired with it already, and pairing again replaces that.
      */
     data class PairFromLink(val link: PairingLink, val replacing: String? = null) : ConnectDialog
+
+    /** The camera, scanning for Clementine's pairing code. */
+    data object ScanCode : ConnectDialog
 }
 
 /** Shows [dialog]; [onDismiss] closes it. */
@@ -99,6 +102,11 @@ internal fun ConnectDialogs(
             onDismiss()
             actions.onPlayOnPhone()
         }
+        ConnectDialog.ScanCode -> ScanCodeScreen(
+            onScanned = actions::onCodeScanned,
+            onOpenAppSettings = actions::onOpenAppSettings,
+            onDismiss = onDismiss,
+        )
         ConnectDialog.AuthCode -> AuthCodeDialog(onDismiss) {
             onDismiss()
             actions.onAuthCode(it)

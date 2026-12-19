@@ -574,8 +574,18 @@
     <!-- Pairing this device with Clementine, so that their connection is encrypted. "Network
          Remote settings" names the page of Clementine's settings, and "Pair a device" a section of
          it. -->
-    <!-- On the connect screen, beside a QR code icon: how to pair. Tapping it opens the camera. -->
-    <string name="pairing_scan_hint">Quickest and safest: open your camera and scan the code in Clementine\'s Network Remote settings.</string>
+    <!-- On the connect screen, beside a QR code icon and above the button that opens the camera: how to pair. -->
+    <string name="pairing_scan_hint">Quickest and safest: scan the code in Clementine\'s Network Remote settings.</string>
+    <!-- Button on the connect screen: opens the camera, in the app, to scan Clementine's pairing code. -->
+    <string name="pairing_scan_code">Scan the code</string>
+    <!-- Title of the screen showing the camera, to scan Clementine's pairing code. -->
+    <string name="pairing_scanner_title">Scan Clementine\'s code</string>
+    <!-- On the screen showing the camera: what to point it at. -->
+    <string name="pairing_scanner_hint">Point the camera at the code in Clementine\'s Network Remote settings, under Pair a device.</string>
+    <!-- On the screen showing the camera: the camera saw a QR code, but not one of Clementine's pairing codes. -->
+    <string name="pairing_scanner_not_a_code">That isn\'t a Clementine pairing code. Point the camera at the code in Clementine\'s Network Remote settings.</string>
+    <!-- On the screen showing the camera, when this app isn't allowed to use it. -->
+    <string name="pairing_camera_denied">Clementine Remote isn\'t allowed to use the camera. Allow it in this app\'s settings to scan the code, or type the words instead.</string>
     <!-- Button on the connect screen: pair with the Clementine at the address typed in, by typing the words it shows. -->
     <string name="pairing_type_words">Type the words</string>
     <!-- Title of the question asked after scanning Clementine's pairing code. %1$s is the address, such as 192.168.1.20. -->
@@ -618,8 +628,8 @@
     <string name="pairing_other_server">A different Clementine answered, so nothing was paired. Scan the code again, with this device on the same Wi-Fi as the computer showing it.</string>
     <!-- Something that isn't a pairing code Clementine made was opened as one. -->
     <string name="pairing_bad_link">This isn\'t a pairing code this version of the app can use. Scan the code in Clementine\'s Network Remote settings again.</string>
-    <!-- No camera app to scan Clementine's code with. -->
-    <string name="pairing_no_camera">There\'s no camera app on this device to scan the code with. Type the words instead.</string>
+    <!-- No camera to scan Clementine's code with. -->
+    <string name="pairing_no_camera">This device has no camera to scan the code with. Type the words instead.</string>
     <!-- Title of the message shown when what answered at a paired Clementine's address couldn't prove it's that Clementine. %1$s is the computer's name or address. -->
     <string name="pairing_identity_changed_title">%1$s\'s identity has changed</string>
     <!-- Text of the same message. %1$s is the computer's name or address. -->
