@@ -15,6 +15,18 @@ class Pairing(
     /** The key exchange group the secret came over, such as [PskSocket.X25519MLKEM768]. */
     val deliveredOverGroup: Int,
 ) {
+    /**
+     * Whether a connection that negotiated [group] should ask for a new secret: one delivered
+     * over a weaker group, as ranked by [PskSocket.GROUPS], could be recovered later from a
+     * recording of the pairing if that group is broken, and the stronger one now in use protects
+     * a new one. A secret stored before its group was noted counts as the weakest.
+     */
+    fun shouldRekeyOver(group: Int): Boolean {
+        val rank = PskSocket.rank(group) ?: return false
+        val deliveredRank = PskSocket.rank(deliveredOverGroup) ?: return true
+        return rank < deliveredRank
+    }
+
     /** The PSK for a new connection, with an identity of its own. */
     fun newPsk(): Psk = Psk(RemoteKeys.newDeviceIdentity(secret), RemoteKeys.devicePsk(secret))
 }
@@ -54,6 +66,17 @@ class PairingStore(private val preferences: SharedPreferences) {
             .commit()
     }
 
+    /**
+     * Stores [rekeyed], a new secret for a pairing this phone holds, unless what it holds for that
+     * server id changed meanwhile, as when it paired again. Returns whether it was stored.
+     */
+    fun putRekeyed(rekeyed: Pairing, old: Pairing): Boolean = synchronized(LOCK) {
+        val held = get(old.serverId) ?: return false
+        if (held.deviceId != old.deviceId || !held.secret.contentEquals(old.secret)) return false
+        put(rekeyed)
+        true
+    }
+
     /** Forgets the secret for [serverId], as when that Clementine says this phone was removed. */
     fun forget(serverId: String) {
         preferences.edit().remove(PAIRED_PREFIX + serverId).commit()
@@ -90,6 +113,9 @@ class PairingStore(private val preferences: SharedPreferences) {
         private const val PAIRED_PREFIX = "paired:"
         private const val SEEN_TLS_PREFIX = "offers_tls:"
         private const val ADDRESS_PREFIX = "address:"
+
+        // Every store reads and writes the same file.
+        private val LOCK = Any()
 
         // Host names are case-insensitive; an IPv6 address has colons, so the port goes first.
         private fun addressKey(host: String, port: Int) =

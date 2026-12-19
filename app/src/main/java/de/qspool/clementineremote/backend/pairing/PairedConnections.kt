@@ -5,6 +5,8 @@ import de.qspool.clementineremote.BuildConfig
 import org.bouncycastle.tls.TlsException
 import java.io.IOException
 import java.net.Socket
+import java.util.Collections
+import kotlin.concurrent.thread
 
 /**
  * Picks how to reach Clementine at an address: inside TLS, proving this phone's device secret, if
@@ -21,6 +23,36 @@ object PairedConnections {
         val pairing = PairingStore(context).pairingAt(host, port) ?: return Socket()
         // A new identity each time the socket connects, so connections can't be linked.
         return PskSocket { pairing.newPsk() }
+    }
+
+    // Server ids being re-keyed now, so that reconnecting doesn't start a second one.
+    private val rekeying = Collections.synchronizedSet(HashSet<String>())
+
+    /**
+     * Called once [socket] has connected to [host] and [port]. If it reached a paired Clementine
+     * over a stronger key exchange group than this phone's secret for it came over, asks for a new secret in the background, on a connection of its own, so that the one just
+     * made carries on undisturbed.
+     */
+    @JvmStatic
+    fun connected(context: Context?, socket: Socket, host: String, port: Int) {
+        if (!BuildConfig.TESTING_FEATURES || context == null || socket !is PskSocket) return
+        val store = PairingStore(context)
+        val pairing = store.pairingAt(host, port) ?: return
+        if (!pairing.shouldRekeyOver(socket.negotiatedGroup)) return
+        if (!rekeying.add(pairing.serverId)) return
+        thread(name = "Rekey", isDaemon = true) {
+            try {
+                rekey(store, host, port, pairing)
+            } finally {
+                rekeying.remove(pairing.serverId)
+            }
+        }
+    }
+
+    /** Re-keys [pairing] with the Clementine at [host] and [port]; whether a new secret was stored. */
+    internal fun rekey(store: PairingStore, host: String, port: Int, pairing: Pairing): Boolean {
+        val rekeyed = PairingClient.rekey(host, port, pairing) ?: return false
+        return store.putRekeyed(rekeyed, pairing)
     }
 
     /**

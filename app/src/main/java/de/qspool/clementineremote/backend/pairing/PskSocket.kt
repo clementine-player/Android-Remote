@@ -125,7 +125,18 @@ class PskSocket(private val psk: () -> Psk) : Socket() {
         /** Plain X25519, for a Clementine on OpenSSL before 3.5. */
         const val X25519 = 29
 
-        private val GROUPS = listOf(X25519MLKEM768, X25519)
+        /**
+         * The key exchange groups this phone offers, strongest first. A secret delivered over one
+         * is replaced as soon as a connection uses one before it (see [Pairing.shouldRekeyOver]),
+         * so a stronger group added at the front retires secrets from the weaker ones by itself.
+         */
+        val GROUPS = listOf(X25519MLKEM768, X25519)
+
+        /**
+         * Where [group] is in [GROUPS], 0 for the strongest, or null for none or for one this
+         * phone doesn't offer.
+         */
+        fun rank(group: Int): Int? = GROUPS.indexOf(group).takeIf { it >= 0 }
 
         /**
          * One suite, as Clementine's: it hashes with SHA-256, as every key is used with, and is

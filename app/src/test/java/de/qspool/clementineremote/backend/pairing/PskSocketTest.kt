@@ -252,4 +252,68 @@ class PskSocketTest {
         )
         assertEquals(PairingResult.CantConnect, result)
     }
+
+    // Re-keying.
+
+    private val oldSecret = ByteArray(32) { 7 }
+    private val overX25519 = Pairing(serverId, "AAAAAAAAAAAAAAAAAAAAAA", oldSecret, PskSocket.X25519)
+
+    /** Answers REQUEST_PAIR over the device key of [oldSecret] with [reply], as Clementine re-keys. */
+    private fun rekeyingClementine(reply: Message, groups: IntArray = intArrayOf(PskSocket.X25519MLKEM768, PskSocket.X25519)) =
+        server(devices(oldSecret), groups) { input, out ->
+            val request = ByteArray(input.readInt())
+            input.readFully(request)
+            requests += Message.parseFrom(request)
+            val bytes = reply.toByteArray()
+            out.writeInt(bytes.size)
+            out.write(bytes)
+            out.flush()
+        }
+
+    @Test
+    fun rekeyingOverTheHybridGroupGivesANewSecret() {
+        val server = rekeyingClementine(paired(serverId))
+        val rekeyed = PairingClient.rekey("127.0.0.1", server.port, overX25519)!!
+        assertEquals(serverId, rekeyed.serverId)
+        assertEquals("AAAAAAAAAAAAAAAAAAAAAA", rekeyed.deviceId)
+        assertArrayEquals(secret, rekeyed.secret)
+        assertEquals(PskSocket.X25519MLKEM768, rekeyed.deliveredOverGroup)
+
+        // Asked over the device key, not a pairing code.
+        assertTrue(server.identities.poll(5, TimeUnit.SECONDS)!!.startsWith("d1:"))
+        val request = requests.poll(5, TimeUnit.SECONDS)!!
+        assertEquals(MsgType.REQUEST_PAIR, request.type)
+        assertEquals(ClientPlatform.CLIENT_PLATFORM_ANDROID, request.requestPair.platform)
+    }
+
+    @Test
+    fun rekeyingOverX25519AsksForNothing() {
+        val server = rekeyingClementine(paired(serverId), intArrayOf(PskSocket.X25519))
+        assertEquals(null, PairingClient.rekey("127.0.0.1", server.port, overX25519))
+        assertEquals(null, requests.poll(500, TimeUnit.MILLISECONDS))
+    }
+
+    @Test
+    fun aSecretForAnotherRecordIsNotTaken() {
+        val other = Message.newBuilder()
+            .setType(MsgType.PAIRED)
+            .setResponsePaired(
+                ResponsePaired.newBuilder()
+                    .setDeviceId("BBBBBBBBBBBBBBBBBBBBBB")
+                    .setDeviceSecret(ByteString.copyFrom(secret))
+                    .setServerId(serverId),
+            )
+            .build()
+        assertEquals(null, PairingClient.rekey("127.0.0.1", rekeyingClementine(other).port, overX25519))
+        assertEquals(null, PairingClient.rekey("127.0.0.1", rekeyingClementine(paired("someone-else")).port, overX25519))
+    }
+
+    @Test
+    fun aRefusedRekeyKeepsTheOldSecret() {
+        val refused = Message.newBuilder()
+            .setType(MsgType.DISCONNECT)
+            .setResponseDisconnect(ResponseDisconnect.newBuilder().setReasonDisconnect(ReasonDisconnect.Pairing_Refused))
+            .build()
+        assertEquals(null, PairingClient.rekey("127.0.0.1", rekeyingClementine(refused).port, overX25519))
+    }
 }

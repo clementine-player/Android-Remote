@@ -75,4 +75,44 @@ class PairingStoreTest {
         assertNull(store.pairingAt("fd00::20", 5500))
         assertEquals(listOf("zem"), store.serverIds())
     }
+
+    @Test
+    fun aSecretIsRekeyedOnlyOverAStrongerGroup() {
+        val overX25519 = Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", secret, PskSocket.X25519)
+        assertTrue(overX25519.shouldRekeyOver(PskSocket.X25519MLKEM768))
+        assertFalse(overX25519.shouldRekeyOver(PskSocket.X25519))
+        val overHybrid = Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", secret, PskSocket.X25519MLKEM768)
+        assertFalse(overHybrid.shouldRekeyOver(PskSocket.X25519MLKEM768))
+        // A pairing stored before the group was noted.
+        val unknown = Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", secret, 0)
+        assertTrue(unknown.shouldRekeyOver(PskSocket.X25519MLKEM768))
+        assertTrue(unknown.shouldRekeyOver(PskSocket.X25519))
+        // A group this phone doesn't offer, such as P-256, or none, never re-keys.
+        assertFalse(overX25519.shouldRekeyOver(23))
+        assertFalse(unknown.shouldRekeyOver(0))
+    }
+
+    @Test
+    fun theGroupsAreRankedStrongestFirst() {
+        assertEquals(0, PskSocket.rank(PskSocket.X25519MLKEM768))
+        assertEquals(1, PskSocket.rank(PskSocket.X25519))
+        assertEquals(null, PskSocket.rank(23))
+    }
+
+    @Test
+    fun aNewSecretReplacesOnlyTheOneItWasAskedFor() {
+        val store = PairingStore(context)
+        val old = Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", secret, PskSocket.X25519)
+        store.put(old)
+        val rekeyed = Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", ByteArray(32) { 9 }, PskSocket.X25519MLKEM768)
+        assertTrue(store.putRekeyed(rekeyed, old))
+        assertArrayEquals(rekeyed.secret, store.get("zem")!!.secret)
+        assertEquals(PskSocket.X25519MLKEM768, store.get("zem")!!.deliveredOverGroup)
+
+        // Paired again while re-keying: the new pairing stays.
+        val again = Pairing("zem", "CCCCCCCCCCCCCCCCCCCCCC", ByteArray(32) { 3 }, PskSocket.X25519MLKEM768)
+        store.put(again)
+        assertFalse(store.putRekeyed(rekeyed, old))
+        assertEquals("CCCCCCCCCCCCCCCCCCCCCC", store.get("zem")!!.deviceId)
+    }
 }
