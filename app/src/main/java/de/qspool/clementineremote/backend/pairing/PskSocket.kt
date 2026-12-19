@@ -127,10 +127,11 @@ class PskSocket(private val psk: () -> Psk) : Socket() {
 
         private val GROUPS = listOf(X25519MLKEM768, X25519)
 
-        private val CIPHER_SUITES = intArrayOf(
-            CipherSuite.TLS_AES_128_GCM_SHA256,
-            CipherSuite.TLS_CHACHA20_POLY1305_SHA256,
-        )
+        /**
+         * One suite, as Clementine's: it hashes with SHA-256, as every key is used with, and is
+         * quicker than AES-GCM in Bouncy Castle's Java code.
+         */
+        private val CIPHER_SUITES = intArrayOf(CipherSuite.TLS_CHACHA20_POLY1305_SHA256)
     }
 }
 
