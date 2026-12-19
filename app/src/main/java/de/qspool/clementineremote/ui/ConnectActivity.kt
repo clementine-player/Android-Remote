@@ -19,7 +19,6 @@ package de.qspool.clementineremote.ui
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationManager
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
@@ -33,7 +32,6 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
-import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -203,6 +201,11 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
             state.showDialog(ConnectDialog.Message(getString(R.string.pairing_failed_title), getString(R.string.pairing_bad_link)))
             return
         }
+        offerToPair(link)
+    }
+
+    /** Asks whether to pair from [link], a scanned code. */
+    private fun offerToPair(link: PairingLink) {
         val replacing = if (pairingStore.get(link.serverId) != null) pairedName(link) else null
         state.showDialog(ConnectDialog.PairFromLink(link, replacing))
     }
@@ -277,11 +280,19 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     }
 
     override fun onScanCode() {
-        try {
-            startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
-        } catch (_: ActivityNotFoundException) {
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
             state.showDialog(ConnectDialog.Message(getString(R.string.pairing_failed_title), getString(R.string.pairing_no_camera)))
+            return
         }
+        state.showDialog(ConnectDialog.ScanCode)
+    }
+
+    override fun onCodeScanned(text: String): Boolean {
+        val link = PairingLink.fromUri(text) ?: return false
+        // Not connecting to the last Clementine while asking: this may be another.
+        doAutoConnect = false
+        offerToPair(link)
+        return true
     }
 
     /**

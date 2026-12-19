@@ -199,6 +199,11 @@ dependencies {
     // TLS 1.3 with an external pre-shared key, which Android's own TLS can't do, for the encrypted
     // connection to Clementine.
     implementation(libs.bouncycastle.tls)
+    // The camera and a QR code reader, to scan Clementine's pairing code.
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.zxing.cpp)
 
     // The UI moves to Jetpack Compose one screen at a time (see the plan's Phase 5).
     val composeBom = platform(libs.androidx.compose.bom)

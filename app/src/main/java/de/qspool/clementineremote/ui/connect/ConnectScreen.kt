@@ -117,6 +117,12 @@ interface ConnectActions {
     /** Open the camera, to scan Clementine's pairing code. */
     fun onScanCode() {}
 
+    /**
+     * The camera saw a QR code with [text]: if it's Clementine's pairing code, close the camera
+     * and ask whether to pair. Returns whether it was one.
+     */
+    fun onCodeScanned(text: String): Boolean = false
+
     /** Pair again with the Clementine [name] at [host] and [port], by its words or its code. */
     fun onPairAgain(host: String, port: Int, name: String) {}
 }
@@ -374,29 +380,33 @@ private fun Body(
     }
 }
 
-/** How to pair: scan Clementine's code with the camera, which tapping this opens. */
+/** How to pair: scan Clementine's code, with the button that opens the camera to. */
 @Composable
 private fun ScanHint(enabled: Boolean, onClick: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.primaryContainer,
         shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).testTag("scanHint"),
+        modifier = Modifier.fillMaxWidth().testTag("scanHint"),
     ) {
         Row(
             Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 painterResource(R.drawable.ic_qr_code),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )
-            Text(
-                stringResource(R.string.pairing_scan_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(R.string.pairing_scan_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Button(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("btnScanCode")) {
+                    Text(stringResource(R.string.pairing_scan_code))
+                }
+            }
         }
     }
 }
