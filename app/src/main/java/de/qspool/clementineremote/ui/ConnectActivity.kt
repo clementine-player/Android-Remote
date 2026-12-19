@@ -64,6 +64,7 @@ import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.downloader.DownloadManager
 import de.qspool.clementineremote.backend.mdns.ClementineMDnsDiscovery
 import de.qspool.clementineremote.backend.mediasession.ClementineMediaSessionNotification
+import de.qspool.clementineremote.backend.pairing.PairedConnections
 import de.qspool.clementineremote.backend.pairing.PairingClient
 import de.qspool.clementineremote.backend.pairing.PairingLink
 import de.qspool.clementineremote.backend.pairing.PairingResult
@@ -824,6 +825,8 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
                 ?: service.inet6Addresses.firstOrNull { !it.isLinkLocalAddress }
                 ?: service.inet6Addresses.firstOrNull()
             addr?.hostAddress?.takeIf { it.isNotBlank() }?.let { Server(service.name, it, service.port) }
+                // A paired Clementine that turned up at a new address is reached inside TLS there.
+                ?.also { PairedConnections.foundOnNetwork(this, service.getPropertyString("sid"), it.host, it.port) }
         }
         state.setServers(servers)
         autoConnect(servers)
