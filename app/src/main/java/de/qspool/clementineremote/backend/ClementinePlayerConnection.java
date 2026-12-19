@@ -32,6 +32,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import de.qspool.clementineremote.App;
 import de.qspool.clementineremote.backend.listener.PlayerConnectionListener;
+import de.qspool.clementineremote.backend.pairing.PairedConnections;
+import de.qspool.clementineremote.backend.pairing.PskSocket;
 import de.qspool.clementineremote.backend.pb.ClementineMessage;
 import de.qspool.clementineremote.backend.pb.ClementineMessage.ErrorMessage;
 import de.qspool.clementineremote.backend.pb.ClementineMessageFactory;
@@ -78,6 +80,9 @@ public class ClementinePlayerConnection extends ClementineSimpleConnection
             = new CopyOnWriteArrayList<>();
 
     private volatile ClementineMessage mRequestConnect;
+
+    // The connect request the ui made, as it was first sent.
+    private volatile ClementineMessage mFirstConnect;
 
     private long mStartTx;
 
@@ -180,6 +185,10 @@ public class ClementinePlayerConnection extends ClementineSimpleConnection
             // Set the current time to last keep alive
             setLastKeepAlive(System.currentTimeMillis());
 
+            // What the ui asked for, to send again if this connection turns out to be in the
+            // clear with a paired Clementine, before any of its first data is used.
+            mFirstConnect = message;
+
             // Until we get a new connection request from ui,
             // don't request the first data a second time
             RequestConnect requestConnect = message.getMessage().getRequestConnect();
@@ -269,6 +278,22 @@ public class ClementinePlayerConnection extends ClementineSimpleConnection
                             postToHandler(m, loopGen);
                             break;
                         }
+                        if (m.getMessageType() == MsgType.INFO && pairedButInTheClear(m)) {
+                            // A Clementine this phone is paired with, at an address it
+                            // wasn't known at: nothing it said in the clear is used, and
+                            // the connection is made again inside TLS.
+                            if (reconnect(1, 0L, mFirstConnect)) {
+                                continue;
+                            }
+                            synchronized (mReconnectLock) {
+                                if (!mClosing) {
+                                    postToHandler(new ClementineMessage(handshakeFailed()
+                                            ? ErrorMessage.IDENTITY_CHANGED
+                                            : ErrorMessage.NO_CONNECTION), mGeneration.get());
+                                }
+                            }
+                            break;
+                        }
 
                         postToHandler(m, loopGen);
                     }
@@ -283,6 +308,20 @@ public class ClementinePlayerConnection extends ClementineSimpleConnection
         }, "ClementineIncoming");
         mIncomingThread = incomingThread;
         incomingThread.start();
+    }
+
+    /**
+     * Whether an INFO came in the clear from a Clementine this phone is paired with, which then
+     * has to be reached inside TLS instead.
+     */
+    private boolean pairedButInTheClear(ClementineMessage info) {
+        ClementineMessage request = mFirstConnect;
+        if (request == null || mSocket instanceof PskSocket) {
+            return false;
+        }
+        return PairedConnections.pairedButInTheClear(App.getApp(),
+                info.getMessage().getResponseClementineInfo().getServerId(),
+                request.getIp(), request.getPort());
     }
 
     private void postToHandler(ClementineMessage m, int generation) {
@@ -473,12 +512,20 @@ public class ClementinePlayerConnection extends ClementineSimpleConnection
     }
 
     private boolean reconnect(int maxAttempts, long requiredExpiredMs) {
+        return reconnect(maxAttempts, requiredExpiredMs, null);
+    }
+
+    /**
+     * Connects again, sending connect first, or what a reconnection usually sends if it's null.
+     */
+    private boolean reconnect(int maxAttempts, long requiredExpiredMs, ClementineMessage connect) {
         boolean reconnected = false;
         final int reconnectGen;
         synchronized (mReconnectLock) {
             if (mClosing || mRequestConnect == null) {
                 return false;
             }
+            final ClementineMessage request = connect != null ? connect : mRequestConnect;
             if (requiredExpiredMs > 0L) {
                 // Re-check keep-alive under the lock: sendRequest() may already
                 // have reconnected while checkKeepAlive() waited to enter.
@@ -499,7 +546,7 @@ public class ClementinePlayerConnection extends ClementineSimpleConnection
             for (int attempt = 0;
                  attempt < maxAttempts && !mClosing && mGeneration.get() == reconnectGen;
                  attempt++) {
-                if (super.createConnection(mRequestConnect)) {
+                if (super.createConnection(request)) {
                     Socket socket = mSocket;
                     // Discard if disconnect() raced while connect() was blocking.
                     if (mClosing || mGeneration.get() != reconnectGen) {

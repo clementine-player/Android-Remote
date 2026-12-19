@@ -5,6 +5,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 
 import android.os.Message;
 
@@ -13,6 +14,7 @@ import java.io.DataOutputStream;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -21,13 +23,19 @@ import java.util.concurrent.TimeUnit;
 import de.qspool.clementineremote.App;
 import de.qspool.clementineremote.backend.ClementinePlayerConnection.ConnectionStatus;
 import de.qspool.clementineremote.backend.listener.PlayerConnectionListener;
+import de.qspool.clementineremote.backend.pairing.Pairing;
+import de.qspool.clementineremote.backend.pairing.PairingStore;
+import de.qspool.clementineremote.backend.pairing.PskSocket;
 import de.qspool.clementineremote.backend.pb.ClementineMessage;
 import de.qspool.clementineremote.backend.pb.ClementineMessageFactory;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType;
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseClementineInfo;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /** The connection to Clementine, on its own thread, against an in-process fake server. */
 @RunWith(RobolectricTestRunner.class)
@@ -119,6 +127,64 @@ public class ClementinePlayerConnectionTest {
         mConnectionThread.join(10000);
         assertFalse(mConnectionThread.isAlive());
         assertTrue(mStatuses.contains(ConnectionStatus.DISCONNECTED));
+    }
+
+    /**
+     * A Clementine this phone is paired with answers in the clear, at an address the phone
+     * didn't know it at, as after its address changed. The phone drops that connection and
+     * connects again inside TLS, and from then on knows the address as that Clementine's.
+     */
+    @Test
+    public void aPairedClementineAnsweringInTheClearIsReachedInsideTls() throws Exception {
+        PairingStore store = new PairingStore(RuntimeEnvironment.getApplication());
+        store.put(new Pairing("zem-id", "AAAAAAAAAAAAAAAAAAAAAA", new byte[32], PskSocket.X25519MLKEM768));
+        String host = mServer.getInetAddress().getHostAddress();
+        int port = mServer.getLocalPort();
+        assertNull(store.serverIdAt(host, port));
+
+        Socket client = connect();
+        byte[] info = ClementineMessage.getMessageBuilder(MsgType.INFO)
+                .setResponseClementineInfo(ResponseClementineInfo.newBuilder().setServerId("zem-id"))
+                .build().toByteArray();
+        DataOutputStream out = new DataOutputStream(client.getOutputStream());
+        out.writeInt(info.length);
+        out.write(info);
+        out.flush();
+
+        mServer.setSoTimeout(5000);
+        Socket again = mServer.accept();
+        again.setSoTimeout(5000);
+        // A TLS handshake record: the ClientHello.
+        assertEquals(0x16, again.getInputStream().read());
+        assertEquals("zem-id", store.serverIdAt(host, port));
+        again.close();
+        client.close();
+    }
+
+    /** Another Clementine's answer in the clear is used as it is. */
+    @Test
+    public void anUnpairedClementineStaysInTheClear() throws Exception {
+        PairingStore store = new PairingStore(RuntimeEnvironment.getApplication());
+        store.put(new Pairing("zem-id", "AAAAAAAAAAAAAAAAAAAAAA", new byte[32], PskSocket.X25519MLKEM768));
+
+        Socket client = connect();
+        byte[] info = ClementineMessage.getMessageBuilder(MsgType.INFO)
+                .setResponseClementineInfo(ResponseClementineInfo.newBuilder().setServerId("marvin-id"))
+                .build().toByteArray();
+        DataOutputStream out = new DataOutputStream(client.getOutputStream());
+        out.writeInt(info.length);
+        out.write(info);
+        out.flush();
+
+        mServer.setSoTimeout(1000);
+        try {
+            mServer.accept().close();
+            fail("Connected again");
+        } catch (SocketTimeoutException expected) {
+            // Still on the first connection.
+        }
+        assertNull(store.serverIdAt(mServer.getInetAddress().getHostAddress(), mServer.getLocalPort()));
+        client.close();
     }
 
     @Test

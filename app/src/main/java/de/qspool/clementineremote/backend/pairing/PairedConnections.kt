@@ -24,6 +24,36 @@ object PairedConnections {
     }
 
     /**
+     * Whether a Clementine that answered in the clear at [host] and [port], calling itself
+     * [serverId], is one this phone is paired with, as when its address changed. If so, the
+     * address is noted as its own, and the caller drops the connection and connects again, which
+     * then goes inside TLS: a paired Clementine is never used in the clear. Whatever answered
+     * has to prove it holds the phone's secret there, so claiming another's server id gains
+     * nothing.
+     */
+    @JvmStatic
+    fun pairedButInTheClear(context: Context?, serverId: String, host: String, port: Int): Boolean {
+        if (!BuildConfig.TESTING_FEATURES || context == null || serverId.isEmpty()) return false
+        val store = PairingStore(context)
+        if (store.get(serverId) == null) return false
+        store.rememberAddress(serverId, host, port)
+        return true
+    }
+
+    /**
+     * Notes that a Clementine found on the network at [host] and [port] publishes [tag] as its
+     * Zeroconf `sid`, so that if it's one this phone is paired with, connecting there goes
+     * inside TLS from the start. The tag is only a hint: the handshake is what's trusted.
+     */
+    @JvmStatic
+    fun foundOnNetwork(context: Context?, tag: String?, host: String, port: Int) {
+        if (!BuildConfig.TESTING_FEATURES || context == null || tag.isNullOrEmpty()) return
+        val store = PairingStore(context)
+        val serverId = store.serverIds().firstOrNull { RemoteKeys.zeroconfTag(it) == tag } ?: return
+        if (store.serverIdAt(host, port) != serverId) store.rememberAddress(serverId, host, port)
+    }
+
+    /**
      * Whether connecting failed in the TLS handshake, as when whatever answered couldn't prove it
      * holds this phone's secret, rather than because nothing answered or the connection dropped.
      */

@@ -13,6 +13,7 @@ import de.qspool.clementineremote.backend.pairing.PairedConnections
 import de.qspool.clementineremote.backend.pairing.Pairing
 import de.qspool.clementineremote.backend.pairing.PairingStore
 import de.qspool.clementineremote.backend.pairing.PskSocket
+import de.qspool.clementineremote.backend.pairing.RemoteKeys
 import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ReasonDisconnect
@@ -95,6 +96,32 @@ class PairedConnectionTest {
         assertTrue(PairedConnections.socketFor(application, "192.168.1.20", 5500) is PskSocket)
         assertFalse(PairedConnections.socketFor(application, "192.168.1.21", 5500) is PskSocket)
         assertFalse(PairedConnections.socketFor(null, "192.168.1.20", 5500) is PskSocket)
+    }
+
+    @Test
+    fun aPairedClementineAnsweringInTheClearElsewhereIsNotedThere() {
+        pairZem()
+        assertTrue(PairedConnections.pairedButInTheClear(application, "zem-id", "192.168.1.37", 5500))
+        assertTrue(PairedConnections.socketFor(application, "192.168.1.37", 5500) is PskSocket)
+
+        // One this phone isn't paired with stays in the clear, and so does one that gives no id.
+        assertFalse(PairedConnections.pairedButInTheClear(application, "marvin-id", "192.168.1.40", 5500))
+        assertFalse(PairedConnections.pairedButInTheClear(application, "", "192.168.1.41", 5500))
+        assertFalse(PairedConnections.socketFor(application, "192.168.1.40", 5500) is PskSocket)
+        assertFalse(PairedConnections.socketFor(application, "192.168.1.41", 5500) is PskSocket)
+    }
+
+    @Test
+    fun aPairedClementineFoundOnTheNetworkIsReachedInsideTls() {
+        pairZem()
+        PairedConnections.foundOnNetwork(application, RemoteKeys.zeroconfTag("zem-id"), "192.168.1.37", 5500)
+        assertTrue(PairedConnections.socketFor(application, "192.168.1.37", 5500) is PskSocket)
+
+        // Another Clementine's tag, or none, changes nothing.
+        PairedConnections.foundOnNetwork(application, RemoteKeys.zeroconfTag("marvin-id"), "192.168.1.40", 5500)
+        PairedConnections.foundOnNetwork(application, null, "192.168.1.41", 5500)
+        assertFalse(PairedConnections.socketFor(application, "192.168.1.40", 5500) is PskSocket)
+        assertFalse(PairedConnections.socketFor(application, "192.168.1.41", 5500) is PskSocket)
     }
 
     @Test
