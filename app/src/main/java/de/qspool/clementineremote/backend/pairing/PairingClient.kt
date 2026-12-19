@@ -98,6 +98,46 @@ object PairingClient {
         }
     }
 
+    /**
+     * Asks the Clementine at [host] and [port] for a new device secret, over [pairing]'s own key,
+     * as "Re-keying and new algorithms" in Clementine's docs/remote-protocol.md describes. Returns
+     * the pairing to store, or null if the connection didn't use a group stronger than the one
+     * the secret came over (see [Pairing.shouldRekeyOver]), or anything went wrong. Clementine keeps taking the old secret until a handshake uses the new one, so failing
+     * here loses nothing. Blocks: call it off the main thread.
+     */
+    fun rekey(host: String, port: Int, pairing: Pairing): Pairing? {
+        val socket = PskSocket { pairing.newPsk() }
+        try {
+            socket.connect(InetSocketAddress(host, port), TIMEOUT_MS)
+            if (!pairing.shouldRekeyOver(socket.negotiatedGroup)) return null
+            socket.soTimeout = TIMEOUT_MS
+            val request = RequestPair.newBuilder().setPlatform(ClientPlatform.CLIENT_PLATFORM_ANDROID)
+            write(
+                DataOutputStream(socket.getOutputStream()),
+                Message.newBuilder().setType(MsgType.REQUEST_PAIR).setRequestPair(request).build(),
+            )
+            val reply = read(DataInputStream(socket.getInputStream())) ?: return null
+            if (reply.type != MsgType.PAIRED) return null
+            val paired = reply.responsePaired
+            val secret = paired.deviceSecret.toByteArray()
+            // The same record, in the same Clementine, with a new secret.
+            if (secret.size != RemoteKeys.KEY_SIZE || paired.deviceId != pairing.deviceId ||
+                paired.serverId != pairing.serverId
+            ) {
+                return null
+            }
+            return Pairing(pairing.serverId, pairing.deviceId, secret, socket.negotiatedGroup)
+        } catch (e: IOException) {
+            return null
+        } finally {
+            try {
+                socket.close()
+            } catch (e: IOException) {
+                // Done with it either way.
+            }
+        }
+    }
+
     private fun write(out: DataOutputStream, message: Message) {
         val bytes = message.toByteArray()
         out.writeInt(bytes.size)

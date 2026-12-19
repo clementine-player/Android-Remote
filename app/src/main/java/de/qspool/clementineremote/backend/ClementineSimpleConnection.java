@@ -108,6 +108,7 @@ public class ClementineSimpleConnection {
                 mIn = in;
                 mOut = out;
             }
+            PairedConnections.connected(App.getApp(), socket, message.getIp(), message.getPort());
 
             // Send the connect request using writeRequest so subclass overrides never re-enter
             if (!writeRequest(message, true)) {
