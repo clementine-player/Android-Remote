@@ -68,7 +68,7 @@ class PskSocketTest {
                                         ProtocolVersion.TLSv13.only()
 
                                     override fun getSupportedCipherSuites(): IntArray =
-                                        intArrayOf(CipherSuite.TLS_AES_128_GCM_SHA256)
+                                        intArrayOf(CipherSuite.TLS_CHACHA20_POLY1305_SHA256)
 
                                     override fun getSupportedGroups(): IntArray = groups
 
