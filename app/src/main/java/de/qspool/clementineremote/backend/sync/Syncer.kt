@@ -10,6 +10,8 @@ import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.ClementinePlayerConnection
 import de.qspool.clementineremote.backend.ClementinePlayerConnection.ConnectionStatus
 import de.qspool.clementineremote.backend.RemoteRepository
+import de.qspool.clementineremote.backend.pb.ClementineMessage
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestReportSyncState
 import de.qspool.clementineremote.backend.downloader.DownloadManager
 import de.qspool.clementineremote.backend.downloader.DownloadNetwork
 import de.qspool.clementineremote.backend.streaming.ThisRenderer
@@ -111,11 +113,18 @@ object Syncer {
         following?.cancel()
         // Syncs when Clementine becomes able to, not each time something else about it changes.
         var wasAvailable = false
+        var reported = false
         following = RemoteRepository.syncing
             .onEach {
                 if (it.supported) {
                     App.getPreferences().edit { putString(SharedPreferencesKeys.SP_SYNC_SERVER_ID, it.serverId) }
                     storeMutex.withLock { readKept() }
+                }
+                // Once each connection, so Clementine shows what's on the phone even when no
+                // sync runs, such as over a network Download over doesn't allow.
+                if (it.supported && it.reportsState && !reported) {
+                    reported = true
+                    reportState()
                 }
                 if (it.available && !wasAvailable) syncNow(connection)
                 wasAvailable = it.available
@@ -197,6 +206,19 @@ object Syncer {
             } ?: return@launch
             cleanupServers.add(serverId)
             drainPendingCleanupWhenIdle()
+            // When a sync is running, it reports once it's done.
+            if (job?.isActive != true) reportState()
+        }
+    }
+
+    /** Tells the Clementine connected what the phone keeps, if it takes REPORT_SYNC_STATE. */
+    private fun reportState() {
+        scope.launch {
+            val syncing = RemoteRepository.syncing.value
+            if (!syncing.supported || !syncing.reportsState) return@launch
+            val free = DownloadManager.getInstance(context).createStorage()?.freeSpace() ?: -1L
+            val state = storeMutex.withLock { syncState(store(context), syncing.serverId, free) }
+            RemoteRepository.send(ClementineMessage(ClementineSyncConnection.syncStateMessage(state)))
         }
     }
 
@@ -256,6 +278,7 @@ object Syncer {
                                 disconnected = RemoteRepository.connection.map {
                                     it == ConnectionStatus.DISCONNECTED || it == ConnectionStatus.RECONNECTING
                                 },
+                                reportsState = { RemoteRepository.syncing.value.reportsState },
                             )
                         )
                     }
@@ -345,6 +368,7 @@ object Syncer {
         )
         var result: SyncResult? = null
         var failed = false
+        var state: RequestReportSyncState? = null
         try {
             result = engine.sync(connection)
         } catch (e: RuntimeException) {
@@ -371,8 +395,16 @@ object Syncer {
                         }
                     }
                     readKept()
+                    state = try {
+                        syncState(store(context), connection.serverId, storage.freeSpace())
+                    } catch (e: RuntimeException) {
+                        Log.w(TAG, "Couldn't read what's kept", e)
+                        null
+                    }
                 }
             }
+            // What the sync changed, for Clementine to show.
+            state?.let(connection::reportState)
         }
     }
 

@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.annotation.WorkerThread
 import de.qspool.clementineremote.backend.downloader.DownloadStorage
 import de.qspool.clementineremote.backend.downloader.FileDownloadStorage
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestReportSyncState
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.AudioFormat
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
@@ -48,6 +49,9 @@ interface SyncConnection {
     @Throws(IOException::class)
     fun open(path: String, offset: Long, ifRange: String?): OpenedSyncStream =
         OpenedSyncStream(open(path), partial = false, etag = null)
+
+    /** Tells Clementine what the phone keeps, if it takes REPORT_SYNC_STATE. Doesn't wait. */
+    fun reportState(state: RequestReportSyncState) {}
 }
 
 /** What a sync did for each rule, by rule id. */

@@ -1,5 +1,6 @@
 package de.qspool.clementineremote.backend.sync
 
+import android.database.sqlite.SQLiteDatabase
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncDelivery
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncLossless
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncQuality
@@ -7,6 +8,7 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Sync
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -89,8 +91,76 @@ class SyncStoreTest {
         )
         val id = store.addRule(added)
 
-        assertEquals(added.copy(id = id), store.rule(id))
-        assertEquals(listOf(added.copy(id = id)), store.rules(SERVER))
+        val read = store.rule(id)!!
+        assertEquals(added.copy(id = id, ruleId = read.ruleId), read)
+        assertEquals(listOf(read), store.rules(SERVER))
+    }
+
+    @Test
+    fun rulesGetIdsOfTheirOwn() {
+        val first = store.rule(store.addRule(rule("playlist/1")))!!
+        val second = store.rule(store.addRule(rule("playlist/2")))!!
+
+        assertTrue(first.ruleId, Regex("rule_[0-9a-f-]{36}").matches(first.ruleId))
+        assertNotEquals(first.ruleId, second.ruleId)
+        assertEquals(1L, first.revision)
+    }
+
+    @Test
+    fun changingARuleRaisesItsRevisionButSyncingDoesNot() {
+        val id = store.addRule(rule("playlist/1"))
+        val added = store.rule(id)!!
+
+        store.updateRule(added.copy(lastSyncedAt = 5, seed = 7))
+        assertEquals(1L, store.rule(id)!!.revision)
+
+        store.updateRule(store.rule(id)!!.copy(limitItems = 50))
+        val changed = store.rule(id)!!
+        assertEquals(2L, changed.revision)
+        assertEquals(added.ruleId, changed.ruleId)
+
+        // Its id stays, whatever the update says.
+        store.updateRule(changed.copy(ruleId = "rule_other"))
+        assertEquals(added.ruleId, store.rule(id)!!.ruleId)
+    }
+
+    @Test
+    fun upgradingGivesEachRuleAnId() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "Upgrade.db"
+        context.deleteDatabase(name)
+        // The first version's rules table, with one rule.
+        SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null).use { db ->
+            db.execSQL(
+                "CREATE TABLE rules (id INTEGER PRIMARY KEY, server_id TEXT NOT NULL," +
+                    " source_id TEXT NOT NULL, title TEXT NOT NULL, kind INTEGER NOT NULL," +
+                    " refresh_policy TEXT NOT NULL," +
+                    " refresh_interval_hours INTEGER NOT NULL DEFAULT 0," +
+                    " refresh_after_percent INTEGER NOT NULL DEFAULT 0," +
+                    " limit_items INTEGER NOT NULL DEFAULT 0, limit_bytes INTEGER NOT NULL DEFAULT 0," +
+                    " quality INTEGER, lossless INTEGER, max_bitrate_kbps INTEGER," +
+                    " preferred_mime_type TEXT, seed INTEGER NOT NULL DEFAULT 0," +
+                    " position INTEGER NOT NULL DEFAULT 0, last_synced_at INTEGER NOT NULL DEFAULT 0," +
+                    " UNIQUE (server_id, source_id))"
+            )
+            db.execSQL(
+                "INSERT INTO rules (server_id, source_id, title, kind, refresh_policy)" +
+                    " VALUES ('$SERVER', 'playlist/1', 'Running', 4, 'on_connect')"
+            )
+            db.execSQL(
+                "INSERT INTO rules (server_id, source_id, title, kind, refresh_policy)" +
+                    " VALUES ('$SERVER', 'playlist/2', 'Walking', 4, 'on_connect')"
+            )
+            db.version = 1
+        }
+
+        SyncStore(context, name).use { upgraded ->
+            val rules = upgraded.rules(SERVER)
+            assertEquals(listOf("Running", "Walking"), rules.map { it.title })
+            assertTrue(rules.all { it.ruleId.startsWith("rule_") && it.revision == 1L })
+            assertNotEquals(rules[0].ruleId, rules[1].ruleId)
+        }
+        context.deleteDatabase(name)
     }
 
     @Test

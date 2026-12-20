@@ -129,6 +129,11 @@ object RemoteRepository {
         val serverId: String = "",
         /** Whether Clementine's settings let the phone download songs. */
         val downloadsAllowed: Boolean = false,
+        /**
+         * Whether Clementine keeps what the phone reports it keeps (SERVER_FEATURE_SYNC_STATE),
+         * to show it in its Devices tab.
+         */
+        val reportsState: Boolean = false,
     ) {
         val available: Boolean get() = supported && downloadsAllowed
     }
@@ -327,6 +332,7 @@ object RemoteRepository {
                         info.serverId.isNotEmpty(),
                     serverId = info.serverId,
                     downloadsAllowed = info.allowDownloads,
+                    reportsState = ServerFeature.SERVER_FEATURE_SYNC_STATE in info.featuresList,
                 )
                 _smartPlaylists.value = emptyList()
                 if (ServerFeature.SERVER_FEATURE_SMART_PLAYLISTS in info.featuresList) {
