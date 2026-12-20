@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -23,6 +25,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -42,7 +45,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.qspool.clementineremote.App
+import de.qspool.clementineremote.BuildConfig
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.Clementine
@@ -77,6 +82,9 @@ interface ConnectionActions {
 
     fun onSettings()
 
+    /** Disconnects, to pair with this Clementine, so that the connection is encrypted. */
+    fun onPair()
+
     /** Disconnects and leaves the app. */
     fun onDisconnect()
 }
@@ -99,13 +107,14 @@ fun ConnectionSheet(actions: ConnectionActions, onDismiss: () -> Unit) {
             delay(STATS_INTERVAL_MILLIS)
         }
     }
+    val encryption by RemoteRepository.encryption.collectAsStateWithLifecycle()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         // The sheet is a window of its own: its test tags are resource IDs too, for UI Automator.
         modifier = Modifier.semantics { testTagsAsResourceId = true },
     ) {
-        ConnectionSheetContent(stats, actions = object : ConnectionActions {
+        ConnectionSheetContent(stats, encryption, actions = object : ConnectionActions {
             override fun onSwitchClementine() {
                 onDismiss()
                 actions.onSwitchClementine()
@@ -114,6 +123,11 @@ fun ConnectionSheet(actions: ConnectionActions, onDismiss: () -> Unit) {
             override fun onSettings() {
                 onDismiss()
                 actions.onSettings()
+            }
+
+            override fun onPair() {
+                onDismiss()
+                actions.onPair()
             }
 
             override fun onDisconnect() {
@@ -127,8 +141,11 @@ fun ConnectionSheet(actions: ConnectionActions, onDismiss: () -> Unit) {
 @Composable
 internal fun ConnectionSheetContent(
     stats: ConnectionStats,
+    encryption: RemoteRepository.Encryption?,
     actions: ConnectionActions,
     modifier: Modifier = Modifier,
+    /** Whether to say when the connection isn't encrypted: only with testing features, until pairing is released. */
+    showClear: Boolean = BuildConfig.TESTING_FEATURES,
 ) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Row(
@@ -164,6 +181,10 @@ internal fun ConnectionSheetContent(
             }
         }
 
+        encryption?.takeIf { it == RemoteRepository.Encryption.ENCRYPTED || showClear }?.let {
+            EncryptionRow(it, stats.host, actions::onPair)
+        }
+
         Column(Modifier.padding(horizontal = 24.dp)) {
             Fact(R.string.connect_address, stringResource(R.string.connect_server_address, stats.ip, stats.port), "cnAddress")
             if (stats.version.isNotBlank()) {
@@ -183,6 +204,55 @@ internal fun ConnectionSheetContent(
         Item(R.drawable.ic_computer, R.string.connection_switch, R.string.connection_switch_summary, "btnSwitch", actions::onSwitchClementine)
         Item(R.drawable.ic_settings, R.string.menu_settings, null, "btnSettings", actions::onSettings)
         Item(R.drawable.ic_logout, R.string.tasker_disconnect, null, "btnDisconnect", actions::onDisconnect)
+    }
+}
+
+/**
+ * Whether the connection is encrypted: a padlock and what it means, and, while Clementine would
+ * encrypt once this device pairs with it, the way to pair.
+ */
+@Composable
+private fun EncryptionRow(encryption: RemoteRepository.Encryption, host: String, onPair: () -> Unit) {
+    val encrypted = encryption == RemoteRepository.Encryption.ENCRYPTED
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (encrypted) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 16.dp).testTag("cnEncryption"),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(
+                painterResource(if (encrypted) R.drawable.ic_lock else R.drawable.ic_lock_open),
+                contentDescription = null,
+                tint = if (encrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(if (encrypted) R.string.encryption_encrypted else R.string.encryption_not_encrypted),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    stringResource(
+                        when (encryption) {
+                            RemoteRepository.Encryption.ENCRYPTED -> R.string.encryption_encrypted_text
+                            RemoteRepository.Encryption.PAIRING_OFFERED -> R.string.encryption_pairing_offered
+                            RemoteRepository.Encryption.NOT_OFFERED -> R.string.encryption_not_offered
+                        },
+                        host,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (encryption == RemoteRepository.Encryption.PAIRING_OFFERED) {
+                    Button(onClick = onPair, modifier = Modifier.padding(top = 8.dp).testTag("btnPair")) {
+                        Text(stringResource(R.string.pairing_pair))
+                    }
+                }
+            }
+        }
     }
 }
 

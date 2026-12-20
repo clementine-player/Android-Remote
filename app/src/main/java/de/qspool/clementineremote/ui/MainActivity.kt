@@ -86,6 +86,9 @@ class MainActivity : ComponentActivity(), ShellActions {
     /** Whether to show the connect screen once disconnected, rather than leave the app. */
     private var openConnectScreen = true
 
+    /** Whether to pair with the Clementine just left, on the connect screen, once disconnected. */
+    private var pairOnConnectScreen = false
+
     // Sync mediaController whenever switching between Clementine and PhonePlayer swaps the token.
     private val platformTokenListener = Consumer<android.media.session.MediaSession.Token?> { token ->
         syncMediaController(token)
@@ -245,6 +248,12 @@ class MainActivity : ComponentActivity(), ShellActions {
         startActivity(Intent(this, ClementineSettings::class.java))
     }
 
+    override fun onPair() {
+        openConnectScreen = true
+        pairOnConnectScreen = true
+        RemoteRepository.send(ClementineMessage.getMessage(MsgType.DISCONNECT))
+    }
+
     override fun onConnect() {
         openConnectScreen = false
         setResult(ConnectActivity.RESULT_CONNECT)
@@ -269,7 +278,10 @@ class MainActivity : ComponentActivity(), ShellActions {
     /** The connection ended: back to the connect screen, or out of the app. */
     private fun disconnected() {
         makeToast(getString(R.string.player_disconnected))
-        setResult(if (openConnectScreen) ConnectActivity.RESULT_DISCONNECT else ConnectActivity.RESULT_QUIT)
+        setResult(
+            if (openConnectScreen) ConnectActivity.RESULT_DISCONNECT else ConnectActivity.RESULT_QUIT,
+            Intent().putExtra(ConnectActivity.EXTRA_PAIR, openConnectScreen && pairOnConnectScreen),
+        )
         finish()
     }
 

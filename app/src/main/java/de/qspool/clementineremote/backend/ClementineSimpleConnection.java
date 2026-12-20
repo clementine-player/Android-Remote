@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 
 import de.qspool.clementineremote.App;
 import de.qspool.clementineremote.backend.pairing.PairedConnections;
+import de.qspool.clementineremote.backend.pairing.PskSocket;
 import de.qspool.clementineremote.backend.pb.ClementineMessage;
 import de.qspool.clementineremote.backend.pb.ClementineMessage.ErrorMessage;
 import de.qspool.clementineremote.backend.pb.ClementinePbParser;
@@ -286,6 +287,11 @@ public class ClementineSimpleConnection {
                 }
             }
         }
+    }
+
+    /** Whether this connection is inside TLS, with this device's pairing, rather than in the clear. */
+    public boolean isEncrypted() {
+        return mSocket instanceof PskSocket;
     }
 
     /**

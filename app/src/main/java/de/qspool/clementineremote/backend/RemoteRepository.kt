@@ -133,6 +133,18 @@ object RemoteRepository {
         val available: Boolean get() = supported && downloadsAllowed
     }
 
+    /** Whether the connection to Clementine is kept from others on the network. */
+    enum class Encryption {
+        /** Inside TLS, over this device's pairing with that Clementine. */
+        ENCRYPTED,
+
+        /** In the clear, with a Clementine that would encrypt once this device pairs with it. */
+        PAIRING_OFFERED,
+
+        /** In the clear, with a Clementine that can't encrypt. */
+        NOT_OFFERED,
+    }
+
     /** The output id of Clementine's own computer. */
     const val LOCAL_OUTPUT = "local"
 
@@ -202,6 +214,12 @@ object RemoteRepository {
     @JvmStatic
     val syncManifests: SharedFlow<ResponseSyncManifest> = _syncManifests.asSharedFlow()
 
+    private val _encryption = MutableStateFlow<Encryption?>(null)
+
+    /** Whether the connection is encrypted, from Clementine's INFO on; null before. */
+    @JvmStatic
+    val encryption: StateFlow<Encryption?> = _encryption.asStateFlow()
+
     private val _canEnqueueNext = MutableStateFlow(false)
 
     /** Whether Clementine can queue songs it's given to play next ([AddAction.PLAY_NEXT]). */
@@ -234,6 +252,7 @@ object RemoteRepository {
         // from a prior connection still fail the epoch check after reset.
         _browsing.value = Browsing(connection = _browsing.value.connection)
         _canEnqueueNext.value = false
+        _encryption.value = null
     }
 
     /** Follows a new connection: its status, and the messages that change what's playing. */
@@ -268,14 +287,14 @@ object RemoteRepository {
                     if (activeConnection !== connection) {
                         return
                     }
-                    onMessage(message)
+                    onMessage(message, encrypted = connection.isEncrypted)
                 }
             }
         })
     }
 
     @VisibleForTesting
-    internal fun onMessage(message: ClementineMessage) {
+    internal fun onMessage(message: ClementineMessage, encrypted: Boolean = false) {
         if (message.isErrorMessage) {
             return
         }
@@ -295,6 +314,13 @@ object RemoteRepository {
                 _canEnqueueNext.value = ServerFeature.SERVER_FEATURE_ENQUEUE_NEXT in
                     message.message.responseClementineInfo.featuresList
                 val info = message.message.responseClementineInfo
+                // A paired Clementine's INFO in the clear never comes here: the connection is
+                // made again inside TLS first.
+                _encryption.value = when {
+                    encrypted -> Encryption.ENCRYPTED
+                    ServerFeature.SERVER_FEATURE_TLS_PSK in info.featuresList -> Encryption.PAIRING_OFFERED
+                    else -> Encryption.NOT_OFFERED
+                }
                 _syncing.value = Syncing(
                     supported = BuildConfig.TESTING_FEATURES &&
                         ServerFeature.SERVER_FEATURE_SYNC in info.featuresList &&

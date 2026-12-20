@@ -675,11 +675,14 @@ private fun FilterableTopBar(
     }
 }
 
-/** The Clementine connected to; opens the connection sheet. */
+/** The Clementine connected to, with a padlock while the connection is encrypted; opens the connection sheet. */
 @Composable
 internal fun ConnectionChip(host: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val name = host ?: stringResource(R.string.fragment_title_connection)
-    val description = stringResource(R.string.shell_connected_to, name)
+    val encryption by RemoteRepository.encryption.collectAsStateWithLifecycle()
+    val encrypted = encryption == RemoteRepository.Encryption.ENCRYPTED
+    val description = stringResource(
+        if (encrypted) R.string.shell_connected_to_encrypted else R.string.shell_connected_to, name)
     Surface(
         onClick = onClick,
         shape = CircleShape,
@@ -697,7 +700,21 @@ internal fun ConnectionChip(host: String?, onClick: () -> Unit, modifier: Modifi
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp),
             )
-            Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                name,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (encrypted) {
+                Icon(
+                    painterResource(R.drawable.ic_lock),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp).testTag("chipLock"),
+                )
+            }
         }
     }
 }
