@@ -20,6 +20,7 @@ media3 = "1.11.1"
 bouncycastle = "1.87"
 # The camera, for scanning Clementine's pairing code; the version zxing-cpp's build uses.
 camerax = "1.6.2"
+fragment = "1.9.2"
 zxingCpp = "3.2.2"
 
 [libraries]
@@ -27,6 +28,7 @@ bouncycastle-tls = { module = "org.bouncycastle:bctls-jdk18on", version.ref = "b
 androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 # Reads QR codes: zxing-cpp, Apache 2.0, with no Google Play services, so it works on F-Droid too.
 zxing-cpp = { module = "io.github.zxing-cpp:android", version.ref = "zxingCpp" }
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
