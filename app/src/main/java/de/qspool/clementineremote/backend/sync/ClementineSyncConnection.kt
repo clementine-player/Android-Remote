@@ -1,7 +1,9 @@
 package de.qspool.clementineremote.backend.sync
 
 import de.qspool.clementineremote.backend.pb.ClementineMessage
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Message
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestReportSyncState
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
 import de.qspool.clementineremote.backend.streaming.Renderer
@@ -38,7 +40,14 @@ class ClementineSyncConnection(
     private val timeoutMs: Long = MANIFEST_TIMEOUT_MS,
     private val isConnected: () -> Boolean = { true },
     private val disconnected: Flow<Boolean> = emptyFlow(),
+    /** Whether Clementine takes REPORT_SYNC_STATE (SERVER_FEATURE_SYNC_STATE). */
+    private val reportsState: () -> Boolean = { false },
 ) : SyncConnection {
+
+    override fun reportState(state: RequestReportSyncState) {
+        if (!reportsState() || !isConnected()) return
+        send(ClementineMessage(syncStateMessage(state)))
+    }
 
     override fun manifest(request: RequestSyncManifest): ResponseSyncManifest = runBlocking {
         // Fail fast when already offline instead of blocking MANIFEST_TIMEOUT_MS per rule.
@@ -167,6 +176,11 @@ class ClementineSyncConnection(
                 null
             }
         }
+
+        /** REPORT_SYNC_STATE, telling Clementine [state]. */
+        fun syncStateMessage(state: RequestReportSyncState): Message.Builder =
+            ClementineMessage.getMessageBuilder(MsgType.REPORT_SYNC_STATE)
+                .setRequestReportSyncState(state)
 
         /** Resolving a big artist or playlist takes Clementine a moment. */
         private const val MANIFEST_TIMEOUT_MS = 60_000L

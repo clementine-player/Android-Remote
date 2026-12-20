@@ -7,6 +7,7 @@ import de.qspool.clementineremote.backend.pb.ClementineMessageFactory
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseClementineInfo
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ServerFeature
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,6 +37,7 @@ internal class BackgroundConnection private constructor(
         connection::getServerAddress,
         isConnected = { !disconnected.value && connection.isConnected },
         disconnected = disconnected,
+        reportsState = { ServerFeature.SERVER_FEATURE_SYNC_STATE in info.featuresList },
     )
 
     override fun close() {

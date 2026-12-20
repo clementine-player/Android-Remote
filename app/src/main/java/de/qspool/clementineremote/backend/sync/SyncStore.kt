@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.annotation.WorkerThread
+import java.util.UUID
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncDelivery
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncLossless
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncQuality
@@ -68,7 +69,17 @@ data class SyncRule(
     val position: Int = 0,
     /** Unix milliseconds; 0 until it first syncs. */
     val lastSyncedAt: Long = 0,
-)
+    /**
+     * The rule's own id, which Clementine knows it by: "rule_" and a UUID, made when it's added
+     * (blank until then) and never changed.
+     */
+    val ruleId: String = "",
+    /** Goes up each time the rule's settings change, but not when it syncs. */
+    val revision: Long = 1,
+) {
+    /** What Clementine shows of the rule, and could change: not when it last synced. */
+    internal fun settings() = copy(id = 0, seed = 0, lastSyncedAt = 0, ruleId = "", revision = 0)
+}
 
 /**
  * A song on the phone. [itemKey] and [version] are Clementine's; [uri] is where the file is, a
@@ -148,6 +159,8 @@ class SyncStore(context: Context, name: String? = DATABASE_NAME) :
                 " seed INTEGER NOT NULL DEFAULT 0," +
                 " position INTEGER NOT NULL DEFAULT 0," +
                 " last_synced_at INTEGER NOT NULL DEFAULT 0," +
+                " rule_id TEXT NOT NULL UNIQUE," +
+                " revision INTEGER NOT NULL DEFAULT 1," +
                 " UNIQUE (server_id, source_id))"
         )
         db.execSQL(
@@ -197,16 +210,55 @@ class SyncStore(context: Context, name: String? = DATABASE_NAME) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Later versions migrate from here, keeping what's on the phone.
+        // Each version migrates from the last, keeping what's on the phone.
+        if (oldVersion < 2) {
+            // Rules get ids of their own for Clementine, and revisions.
+            db.execSQL("ALTER TABLE rules ADD COLUMN rule_id TEXT")
+            db.execSQL("ALTER TABLE rules ADD COLUMN revision INTEGER NOT NULL DEFAULT 1")
+            val ids = db.query("rules", arrayOf("id"), null, null, null, null, null)
+                .use { it.all { cursor -> cursor.long("id") } }
+            for (id in ids) {
+                db.update(
+                    "rules",
+                    ContentValues().apply { put("rule_id", newRuleId()) },
+                    "id = ?",
+                    arrayOf(id.toString()),
+                )
+            }
+            db.execSQL("CREATE UNIQUE INDEX rules_by_rule_id ON rules (rule_id)")
+        }
     }
 
+    /** Adds [rule], with a new [SyncRule.ruleId] unless it has one, and returns its row id. */
     @WorkerThread
     fun addRule(rule: SyncRule): Long =
-        writableDatabase.insertOrThrow("rules", null, rule.toValues())
+        writableDatabase.insertOrThrow(
+            "rules",
+            null,
+            rule.toValues().apply {
+                put("rule_id", rule.ruleId.ifEmpty { newRuleId() })
+                put("revision", rule.revision)
+            },
+        )
 
+    /**
+     * Saves [rule]'s settings over the rule with its id. Its revision goes up if they changed;
+     * syncing alone ([SyncRule.lastSyncedAt], [SyncRule.seed]) leaves it.
+     */
     @WorkerThread
     fun updateRule(rule: SyncRule) {
-        writableDatabase.update("rules", rule.toValues(), "id = ?", arrayOf(rule.id.toString()))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val old = db.query("rules", null, "id = ?", arrayOf(rule.id.toString()), null, null, null)
+                .use { if (it.moveToFirst()) readRule(it) else null } ?: return
+            val values = rule.toValues()
+            if (old.settings() != rule.settings()) values.put("revision", old.revision + 1)
+            db.update("rules", values, "id = ?", arrayOf(rule.id.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     /** Removes the rule; its songs go once no other rule wants them (see [unwantedItems]). */
@@ -547,6 +599,8 @@ class SyncStore(context: Context, name: String? = DATABASE_NAME) :
         seed = cursor.long("seed"),
         position = cursor.int("position"),
         lastSyncedAt = cursor.long("last_synced_at"),
+        ruleId = cursor.string("rule_id").orEmpty(),
+        revision = cursor.long("revision"),
     )
 
     private fun readItem(cursor: Cursor) = SyncedItem(
@@ -565,7 +619,10 @@ class SyncStore(context: Context, name: String? = DATABASE_NAME) :
 
     companion object {
         const val DATABASE_NAME = "Sync.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
+
+        /** A new [SyncRule.ruleId]. */
+        fun newRuleId(): String = "rule_" + UUID.randomUUID()
 
         private fun ContentValues.putOrNull(key: String, value: Int?) {
             if (value != null) put(key, value) else putNull(key)
