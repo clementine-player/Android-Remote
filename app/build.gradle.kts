@@ -204,6 +204,13 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.cpp)
+    constraints {
+        // Nothing here uses fragments, but camera-view depends on a 2019 release of them, which
+        // Google Play reports as outdated. Ask for a current one instead.
+        implementation(libs.androidx.fragment) {
+            because("camera-view asks for fragment 1.1.0, which Google Play flags as outdated")
+        }
+    }
 
     // The UI moves to Jetpack Compose one screen at a time (see the plan's Phase 5).
     val composeBom = platform(libs.androidx.compose.bom)
