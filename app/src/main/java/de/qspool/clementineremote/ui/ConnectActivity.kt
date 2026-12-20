@@ -813,6 +813,10 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
                 connectOnResume = true
             } else {
                 doAutoConnect = false
+                if (BuildConfig.TESTING_FEATURES && data?.getBooleanExtra(EXTRA_PAIR, false) == true) {
+                    // Pair from the connection sheet: with the Clementine just left.
+                    onPairByWords()
+                }
             }
         }
     }
@@ -883,6 +887,9 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     companion object {
         const val RESULT_DISCONNECT = 1
         const val RESULT_QUIT = 2
+
+        /** With [RESULT_DISCONNECT]: pair with the Clementine just disconnected from. */
+        const val EXTRA_PAIR = "pair"
 
         /** From playing on this phone: connect to Clementine. */
         const val RESULT_CONNECT = 3

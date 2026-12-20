@@ -646,4 +646,17 @@
     <string name="pairing_again_title">Pair with %1$s again</string>
     <!-- Text of the same sheet. -->
     <string name="pairing_again_text">Type the words shown in Clementine\'s Network Remote settings, or scan its code with your camera.</string>
+
+    <!-- Shown with a padlock on the connection sheet when the connection to Clementine is encrypted. -->
+    <string name="encryption_encrypted">Encrypted</string>
+    <!-- Under "Encrypted" on the connection sheet. %1$s is the computer's name or address. -->
+    <string name="encryption_encrypted_text">Paired with %1$s. Nothing else on your network can read or change what\'s sent.</string>
+    <!-- Shown with an open padlock on the connection sheet when the connection to Clementine isn't encrypted. -->
+    <string name="encryption_not_encrypted">Not encrypted</string>
+    <!-- Under "Not encrypted" on the connection sheet, when Clementine can encrypt once this device pairs with it. %1$s is the computer's name or address. -->
+    <string name="encryption_pairing_offered">Others on your network can see what\'s sent. Pair with %1$s to encrypt it.</string>
+    <!-- Under "Not encrypted" on the connection sheet, when Clementine can't encrypt. %1$s is the computer's name or address. -->
+    <string name="encryption_not_offered">This version of Clementine can\'t encrypt the connection. Update Clementine on %1$s to encrypt it.</string>
+    <!-- For screen readers: the button at the top of the screen with the name of the computer Clementine is on, while the connection is encrypted. %s is the computer's name or address. -->
+    <string name="shell_connected_to_encrypted">Connected to %s, encrypted</string>
 </resources>

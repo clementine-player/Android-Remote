@@ -140,6 +140,7 @@ class AccessibilityDeviceTest {
             override fun onDownloadSong(what: DownloadWhat) {}
             override fun onSwitchClementine() {}
             override fun onSettings() {}
+            override fun onPair() {}
             override fun onDisconnect() {}
         }
         check { AppShell(shell, actions) }

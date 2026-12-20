@@ -202,6 +202,23 @@ class RemoteRepositoryTest {
     }
 
     @Test
+    fun followsWhetherTheConnectionIsEncrypted() {
+        val canEncrypt = ResponseClementineInfo.newBuilder().setVersion("1.5")
+            .addFeatures(ServerFeature.SERVER_FEATURE_TLS_PSK)
+        fun info(info: ResponseClementineInfo.Builder, encrypted: Boolean) = RemoteRepository.onMessage(
+            parser.parse(message(MsgType.INFO).setResponseClementineInfo(info).build().toByteArray()), encrypted)
+
+        info(canEncrypt, encrypted = true)
+        assertEquals(RemoteRepository.Encryption.ENCRYPTED, RemoteRepository.encryption.value)
+
+        info(canEncrypt, encrypted = false)
+        assertEquals(RemoteRepository.Encryption.PAIRING_OFFERED, RemoteRepository.encryption.value)
+
+        info(ResponseClementineInfo.newBuilder().setVersion("1.4"), encrypted = false)
+        assertEquals(RemoteRepository.Encryption.NOT_OFFERED, RemoteRepository.encryption.value)
+    }
+
+    @Test
     fun followsWhetherClementineCanBeBrowsed() {
         val before = RemoteRepository.browsing.value.connection
         val received = mutableListOf<RemoteRepository.BrowseMessage>()

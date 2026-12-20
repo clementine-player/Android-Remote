@@ -1,10 +1,11 @@
 package de.qspool.clementineremote.ui.shell
 
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -52,6 +53,10 @@ class AppShellTest {
 
         override fun onSettings() {
             done += "settings"
+        }
+
+        override fun onPair() {
+            done += "pair"
         }
 
         override fun onDisconnect() {
@@ -184,6 +189,25 @@ class AppShellTest {
 
         assertEquals(listOf("settings"), done)
         compose.onNodeWithTag("cnHost").assertDoesNotExist()
+    }
+
+    @Test
+    fun theChipShowsAPadlockWhileEncrypted() {
+        fun info(encrypted: Boolean) = compose.runOnUiThread {
+            RemoteRepository.onMessage(
+                ClementineMessage(ClementineMessage.getMessageBuilder(MsgType.INFO).setResponseClementineInfo(
+                    ResponseClementineInfo.newBuilder().setVersion("1.5").addFeatures(ServerFeature.SERVER_FEATURE_TLS_PSK))),
+                encrypted = encrypted,
+            )
+        }
+        info(encrypted = true)
+        compose.waitForIdle()
+        compose.onNodeWithTag("chipLock", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("connectionChip").assertContentDescriptionContains("encrypted", substring = true)
+
+        info(encrypted = false)
+        compose.waitForIdle()
+        compose.onNodeWithTag("chipLock", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
