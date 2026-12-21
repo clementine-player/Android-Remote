@@ -12,6 +12,7 @@ import de.qspool.clementineremote.backend.ClementinePlayerConnection.ConnectionS
 import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestReportSyncState
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEdit
 import de.qspool.clementineremote.backend.downloader.DownloadManager
 import de.qspool.clementineremote.backend.downloader.DownloadNetwork
 import de.qspool.clementineremote.backend.streaming.ThisRenderer
@@ -94,6 +95,7 @@ object Syncer {
     private val cleanupServers = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
     private var job: Job? = null
     private var following: Job? = null
+    private var editing: Job? = null
     private var again = false
     private val context: Context get() = App.getApp()
     private var store: SyncStore? = null
@@ -111,6 +113,10 @@ object Syncer {
     fun attach(connection: ClementinePlayerConnection) {
         // Each connection replaces the last.
         following?.cancel()
+        editing?.cancel()
+        editing = RemoteRepository.syncEdits
+            .onEach { applyEdits(it.editsList) }
+            .launchIn(scope)
         // Syncs when Clementine becomes able to, not each time something else about it changes.
         var wasAvailable = false
         var reported = false
@@ -193,14 +199,8 @@ object Syncer {
             val serverId = storeMutex.withLock {
                 val store = store(context)
                 val rule = store.rule(ruleId) ?: return@withLock null
-                // Mark rule stopped for the active sync run (if any) and enqueue server cleanup
-                // atomically with rule deletion; file deletion runs after storeMutex releases and
-                // under syncMutex so an in-flight sync aborts cleanly first and UI reads aren't
-                // stalled on MediaStore I/O.
-                activeCancelledRules?.add(ruleId to rule.sourceId)
-                cleanupServers.add(rule.serverId)
                 store.removeRule(ruleId)
-                _status.update { it.copy(results = it.results - ruleId) }
+                forgetRemovedLocked(rule)
                 readKept()
                 rule.serverId
             } ?: return@launch
@@ -211,6 +211,46 @@ object Syncer {
         }
     }
 
+    /**
+     * After [rule] was removed from the store: the sync running stops downloading for it, and its
+     * songs are deleted once no sync is running. Holding [storeMutex].
+     */
+    private fun forgetRemovedLocked(rule: SyncRule) {
+        // Mark rule stopped for the active sync run (if any) and enqueue server cleanup
+        // atomically with rule deletion; file deletion runs after storeMutex releases and
+        // under syncMutex so an in-flight sync aborts cleanly first and UI reads aren't
+        // stalled on MediaStore I/O.
+        activeCancelledRules?.add(rule.id to rule.sourceId)
+        cleanupServers.add(rule.serverId)
+        _status.update { it.copy(results = it.results - rule.id) }
+    }
+
+    /**
+     * Applies changes to the rules made in the Clementine connected, answers them, and tells it
+     * what the phone keeps now. Then syncs, if a rule was added or changed.
+     */
+    private suspend fun applyEdits(edits: List<SyncEdit>) {
+        val syncing = RemoteRepository.syncing.value
+        if (!syncing.supported || !syncing.takesEdits || edits.isEmpty()) return
+        val applied = try {
+            storeMutex.withLock {
+                val applied = applySyncEdits(store(context), syncing.serverId, edits, System.currentTimeMillis())
+                applied.removed.forEach(::forgetRemovedLocked)
+                readKept()
+                applied
+            }
+        } catch (e: RuntimeException) {
+            // The store failing: unanswered, Clementine sends them again next time.
+            Log.w(TAG, "Couldn't apply changes from Clementine", e)
+            return
+        }
+        RemoteRepository.send(ClementineMessage(ClementineSyncConnection.syncEditsResultMessage(applied.results)))
+        drainPendingCleanupWhenIdle()
+        // When a sync is running, or one is about to, it reports once it's done.
+        if (job?.isActive != true) reportState()
+        if (applied.needsSync) syncNow()
+    }
+
     /** Tells the Clementine connected what the phone keeps, if it takes REPORT_SYNC_STATE. */
     private fun reportState() {
         scope.launch {
@@ -218,7 +258,9 @@ object Syncer {
             if (!syncing.supported || !syncing.reportsState) return@launch
             val free = DownloadManager.getInstance(context).createStorage()?.freeSpace() ?: -1L
             val state = storeMutex.withLock { syncState(store(context), syncing.serverId, free) }
-            RemoteRepository.send(ClementineMessage(ClementineSyncConnection.syncStateMessage(state)))
+            RemoteRepository.send(
+                ClementineMessage(ClementineSyncConnection.syncStateMessage(state, syncing.takesEdits))
+            )
         }
     }
 
@@ -279,6 +321,7 @@ object Syncer {
                                     it == ConnectionStatus.DISCONNECTED || it == ConnectionStatus.RECONNECTING
                                 },
                                 reportsState = { RemoteRepository.syncing.value.reportsState },
+                                takesEdits = { RemoteRepository.syncing.value.takesEdits },
                             )
                         )
                     }

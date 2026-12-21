@@ -13,6 +13,7 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Resp
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseBrowseAdd
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSmartPlaylistAdd
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncEdits
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ServerFeature
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SmartPlaylist
 import de.qspool.clementineremote.backend.streaming.ThisRenderer
@@ -134,6 +135,11 @@ object RemoteRepository {
          * to show it in its Devices tab.
          */
         val reportsState: Boolean = false,
+        /**
+         * Whether Clementine can change the phone's rules (SERVER_FEATURE_SYNC_EDITS): it sends
+         * changes made in its Devices tab while the phone is connected.
+         */
+        val takesEdits: Boolean = false,
     ) {
         val available: Boolean get() = supported && downloadsAllowed
     }
@@ -218,6 +224,15 @@ object RemoteRepository {
     /** Clementine's answers to REQUEST_SYNC_MANIFEST, in the order they came. */
     @JvmStatic
     val syncManifests: SharedFlow<ResponseSyncManifest> = _syncManifests.asSharedFlow()
+
+    private val _syncEdits = MutableSharedFlow<ResponseSyncEdits>(
+        extraBufferCapacity = 16,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Changes to the phone's rules made in Clementine (SYNC_EDITS), in the order they came. */
+    @JvmStatic
+    val syncEdits: SharedFlow<ResponseSyncEdits> = _syncEdits.asSharedFlow()
 
     private val _encryption = MutableStateFlow<Encryption?>(null)
 
@@ -333,6 +348,7 @@ object RemoteRepository {
                     serverId = info.serverId,
                     downloadsAllowed = info.allowDownloads,
                     reportsState = ServerFeature.SERVER_FEATURE_SYNC_STATE in info.featuresList,
+                    takesEdits = ServerFeature.SERVER_FEATURE_SYNC_EDITS in info.featuresList,
                 )
                 _smartPlaylists.value = emptyList()
                 if (ServerFeature.SERVER_FEATURE_SMART_PLAYLISTS in info.featuresList) {
@@ -343,6 +359,7 @@ object RemoteRepository {
             MsgType.BROWSE -> _browseMessages.tryEmit(
                 BrowseMessage.Browse(_browsing.value.connection, message.message.responseBrowse))
             MsgType.SYNC_MANIFEST -> _syncManifests.tryEmit(message.message.responseSyncManifest)
+            MsgType.SYNC_EDITS -> _syncEdits.tryEmit(message.message.responseSyncEdits)
             MsgType.SMART_PLAYLIST_ADD_RESULT -> _smartPlaylistAddResults.tryEmit(message.message.responseSmartPlaylistAdd)
             MsgType.SMART_PLAYLISTS -> _smartPlaylists.value = message.message.responseSmartPlaylists.smartPlaylistsList
             MsgType.BROWSE_ADD_RESULT -> _browseMessages.tryEmit(

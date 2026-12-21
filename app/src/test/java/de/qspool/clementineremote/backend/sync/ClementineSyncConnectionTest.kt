@@ -2,7 +2,11 @@ package de.qspool.clementineremote.backend.sync
 
 import com.sun.net.httpserver.HttpServer
 import de.qspool.clementineremote.backend.pb.ClementineMessage
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ClientSyncFeature
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestReportSyncState
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEditOutcome
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEditResult
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
 import kotlinx.coroutines.channels.BufferOverflow
@@ -48,6 +52,30 @@ class ClementineSyncConnectionTest {
         server = { address },
         timeoutMs = 200,
     )
+
+    @Test
+    fun saysItTakesChangesOnlyWhenItDoes() {
+        val state = RequestReportSyncState.getDefaultInstance()
+        assertEquals(
+            emptyList<ClientSyncFeature>(),
+            ClementineSyncConnection.syncStateMessage(state).requestReportSyncState.featuresList,
+        )
+        assertEquals(
+            listOf(ClientSyncFeature.CLIENT_SYNC_FEATURE_EDITS),
+            ClementineSyncConnection.syncStateMessage(state, takesEdits = true)
+                .requestReportSyncState.featuresList,
+        )
+    }
+
+    @Test
+    fun answersChanges() {
+        val result = SyncEditResult.newBuilder()
+            .setEditId("edit_1").setOutcome(SyncEditOutcome.SYNC_EDIT_OUTCOME_APPLIED).setRuleId("rule_1")
+            .build()
+        val message = ClementineSyncConnection.syncEditsResultMessage(listOf(result))
+        assertEquals(MsgType.REPORT_SYNC_EDITS_RESULT, message.type)
+        assertEquals(listOf(result), message.requestReportSyncEditsResult.resultsList)
+    }
 
     private fun manifest(sourceId: String) = ResponseSyncManifest.newBuilder().setSourceId(sourceId).build()
 

@@ -159,6 +159,8 @@ class SyncStoreTest {
             assertEquals(listOf("Running", "Walking"), rules.map { it.title })
             assertTrue(rules.all { it.ruleId.startsWith("rule_") && it.revision == 1L })
             assertNotEquals(rules[0].ruleId, rules[1].ruleId)
+            // Version 3 remembers answers to changes from Clementine.
+            assertNull(upgraded.appliedEdit(SERVER, "edit_1"))
         }
         context.deleteDatabase(name)
     }
