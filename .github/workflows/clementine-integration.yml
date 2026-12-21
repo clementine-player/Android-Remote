@@ -35,7 +35,10 @@ jobs:
         env:
           REQUESTED: ${{ inputs.clementine_release }}
         run: |
-          tag=${REQUESTED:-$(gh api 'repos/clementine-player/Clementine/releases?per_page=1' -q '.[0].tag_name')}
+          # The one published last: GitHub lists a weekly release above the
+          # development builds made after it on the same day.
+          tag=${REQUESTED:-$(gh api 'repos/clementine-player/Clementine/releases?per_page=20' \
+            -q 'map(select(.draft | not)) | sort_by(.published_at) | last | .tag_name')}
           echo "Testing against Clementine $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
