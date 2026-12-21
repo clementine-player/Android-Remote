@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import androidx.annotation.WorkerThread
 import java.util.UUID
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncDelivery
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEditOutcome
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncLossless
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncQuality
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncSourceKind
@@ -127,6 +128,9 @@ data class PlayLogEntry(
     val rating: Float? = null,
 )
 
+/** How the phone answered a change from Clementine, and the rule it was for. */
+data class AppliedEdit(val outcome: SyncEditOutcome, val ruleId: String)
+
 /**
  * The phone's record of what it syncs: rules, the songs and covers on the phone, which rules want
  * which songs, and plays made on the phone. Every row belongs to one Clementine, by server_id,
@@ -207,6 +211,19 @@ class SyncStore(context: Context, name: String? = DATABASE_NAME) :
                 " outcome TEXT NOT NULL," +
                 " rating REAL)"
         )
+        createAppliedEdits(db)
+    }
+
+    // Changes from Clementine the phone has answered, so that one sent again gets the same answer.
+    private fun createAppliedEdits(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE applied_edits (" +
+                " edit_id TEXT PRIMARY KEY," +
+                " server_id TEXT NOT NULL," +
+                " outcome INTEGER NOT NULL," +
+                " rule_id TEXT NOT NULL," +
+                " answered_at INTEGER NOT NULL)"
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -227,6 +244,7 @@ class SyncStore(context: Context, name: String? = DATABASE_NAME) :
             }
             db.execSQL("CREATE UNIQUE INDEX rules_by_rule_id ON rules (rule_id)")
         }
+        if (oldVersion < 3) createAppliedEdits(db)
     }
 
     /** Adds [rule], with a new [SyncRule.ruleId] unless it has one, and returns its row id. */
@@ -277,6 +295,60 @@ class SyncStore(context: Context, name: String? = DATABASE_NAME) :
     fun rule(id: Long): SyncRule? =
         readableDatabase.query("rules", null, "id = ?", arrayOf(id.toString()), null, null, null)
             .use { if (it.moveToFirst()) readRule(it) else null }
+
+    /** The rule Clementine knows as [ruleId], for [serverId]. */
+    @WorkerThread
+    fun ruleByRuleId(serverId: String, ruleId: String): SyncRule? =
+        readableDatabase.query(
+            "rules", null, "server_id = ? AND rule_id = ?", arrayOf(serverId, ruleId), null, null, null
+        ).use { if (it.moveToFirst()) readRule(it) else null }
+
+    /** How the phone answered the change from Clementine [editId], if it has. */
+    @WorkerThread
+    fun appliedEdit(serverId: String, editId: String): AppliedEdit? =
+        readableDatabase.query(
+            "applied_edits", null, "server_id = ? AND edit_id = ?", arrayOf(serverId, editId),
+            null, null, null,
+        ).use {
+            if (!it.moveToFirst()) return@use null
+            AppliedEdit(
+                outcome = SyncEditOutcome.forNumber(it.int("outcome"))
+                    ?: SyncEditOutcome.SYNC_EDIT_OUTCOME_UNSPECIFIED,
+                ruleId = it.string("rule_id").orEmpty(),
+            )
+        }
+
+    /**
+     * Remembers how the phone answered the change [editId], keeping the [MAX_APPLIED_EDITS]
+     * answered last.
+     */
+    @WorkerThread
+    fun rememberEdit(serverId: String, editId: String, edit: AppliedEdit, answeredAt: Long) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.insertWithOnConflict(
+                "applied_edits",
+                null,
+                ContentValues().apply {
+                    put("edit_id", editId)
+                    put("server_id", serverId)
+                    put("outcome", edit.outcome.number)
+                    put("rule_id", edit.ruleId)
+                    put("answered_at", answeredAt)
+                },
+                SQLiteDatabase.CONFLICT_REPLACE,
+            )
+            db.execSQL(
+                "DELETE FROM applied_edits WHERE rowid NOT IN" +
+                    " (SELECT rowid FROM applied_edits ORDER BY answered_at DESC, rowid DESC LIMIT ?)",
+                arrayOf<Any>(MAX_APPLIED_EDITS),
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
 
     /** Adds the song, or replaces it with a new version, keeping which rules want it. */
     @WorkerThread
@@ -619,7 +691,10 @@ class SyncStore(context: Context, name: String? = DATABASE_NAME) :
 
     companion object {
         const val DATABASE_NAME = "Sync.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
+
+        /** How many answers to changes from Clementine are remembered. */
+        const val MAX_APPLIED_EDITS = 500
 
         /** A new [SyncRule.ruleId]. */
         fun newRuleId(): String = "rule_" + UUID.randomUUID()
