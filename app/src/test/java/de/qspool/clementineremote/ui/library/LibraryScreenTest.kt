@@ -21,6 +21,7 @@ import de.qspool.clementineremote.R
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.backend.AddAction
 import de.qspool.clementineremote.backend.Clementine
+import de.qspool.clementineremote.backend.SongTap
 import de.qspool.clementineremote.backend.database.DynamicSongQuery
 import de.qspool.clementineremote.backend.database.SongSelectItem
 import de.qspool.clementineremote.backend.elements.DownloaderResult
@@ -30,6 +31,7 @@ import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.BrowseAddAction
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.BrowseAddResult
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestInsertUrls
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSmartPlaylistAdd
 import de.qspool.clementineremote.backend.sync.RefreshPolicy
 import de.qspool.clementineremote.backend.sync.SyncRule
@@ -120,6 +122,8 @@ class LibraryScreenTest {
         cleared: MutableList<Int> = mutableListOf(),
         syncFrom: StateFlow<RemoteRepository.Syncing> = MutableStateFlow(RemoteRepository.Syncing()),
         kept: MutableList<SyncRule> = mutableListOf(),
+        tap: SongTap = SongTap.PLAY_FROM_HERE,
+        onPhone: MutableList<List<String>>? = null,
     ) = LibraryViewModel(
         send = { sent += it },
         newQuery = { TestQuery() },
@@ -132,6 +136,11 @@ class LibraryScreenTest {
         syncFrom = syncFrom,
         keepRules = { kept += it },
         albumsOf = { fields, values -> open().use { SyncSources.albums(it, fields, values) } },
+        songTap = { tap },
+        // Without [onPhone], as a Clementine that can't have a playlist for the phone.
+        playOnPhonePlaylist = { songs ->
+            onPhone?.add(RequestInsertUrls.newBuilder().apply(songs).urlsList.toList()) ?: false
+        },
     ).also { idle() }
 
     @Test
@@ -156,11 +165,11 @@ class LibraryScreenTest {
         assertEquals(ItemKind.SONG, shown.kind)
         assertEquals(2, shown.items.size)
 
-        // Opening a song adds it to the playlist.
+        // Opening a song puts it, and those after it, on the playlist.
         library.open(shown.items[0])
         idle()
         assertEquals(listOf(MsgType.INSERT_URLS), sent.map { it.messageType })
-        assertEquals(listOf("file:///chopin/1.ogg"), sent[0].message.requestInsertUrls.urlsList)
+        assertEquals(listOf("file:///chopin/1.ogg", "file:///chopin/2.ogg"), sent[0].message.requestInsertUrls.urlsList)
 
         assertTrue(library.back())
         assertTrue(library.back())
@@ -168,9 +177,62 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun aSongTappedPlaysWithThoseAfterItOnThePhonesPlaylist() {
+        val sent = mutableListOf<ClementineMessage>()
+        val onPhone = mutableListOf<List<String>>()
+        val library = viewModel(sent, onPhone = onPhone)
+        val chopin = library.state.value.shown!!.items.first { it.listTitle == "Frédéric Chopin" }
+        library.open(chopin)
+        idle()
+        val album = library.state.value.shown!!.items.single()
+        library.open(album)
+        idle()
+        val songs = library.state.value.shown!!.items
+
+        library.open(songs[0])
+        library.open(songs[1])
+        library.playAll(chopin)
+        // A song found by searching has nothing after it, unless its album is opened.
+        library.setFilter("nocturne b")
+        idle()
+        val sections = library.state.value.search!!.sections
+        library.openResult(sections.songs.single().toSongSelectItem(context.resources, SearchSection.SONGS, icon = { null }))
+        idle()
+
+        val first = "file:///chopin/1.ogg"
+        val second = "file:///chopin/2.ogg"
+        assertEquals(listOf(listOf(first, second), listOf(second), listOf(first, second), listOf(first)), onPhone)
+        assertTrue(sent.isEmpty())
+    }
+
+    @Test
+    fun aSongTappedPlaysWithThoseAfterItOnTheCurrentPlaylist() {
+        val sent = mutableListOf<ClementineMessage>()
+        val cleared = mutableListOf<Int>()
+        val onPhone = mutableListOf<List<String>>()
+        val library = viewModel(sent, cleared = cleared, tap = SongTap.PLAY_FROM_HERE_IN_PLAYLIST, onPhone = onPhone)
+        App.Clementine.state = Clementine.State.PLAY
+        library.setFilter("chopin")
+        idle()
+        val album = library.state.value.search!!.sections.albums.single()
+        library.openResult(album.toSongSelectItem(context.resources, SearchSection.ALBUMS, icon = { null }))
+        idle()
+        val page = library.state.value.search!!.pages.single() as SearchPage.Opened
+        library.openResult(page.level.items[1])
+        library.playAllResults(page.level.opened!!)
+        idle()
+
+        assertEquals(
+            listOf(listOf("file:///chopin/2.ogg"), listOf("file:///chopin/1.ogg", "file:///chopin/2.ogg")),
+            sent.map { it.message.requestInsertUrls.urlsList })
+        assertTrue(sent.all { it.message.requestInsertUrls.playNow })
+        assertTrue(cleared.isEmpty() && onPhone.isEmpty())
+    }
+
+    @Test
     fun aSongOpenedPlaysUnlessClementineIsPlaying() {
         val sent = mutableListOf<ClementineMessage>()
-        val library = viewModel(sent)
+        val library = viewModel(sent, tap = SongTap.ADD)
         library.open(library.state.value.shown!!.items.first { it.listTitle == "Frédéric Chopin" })
         idle()
         library.open(library.state.value.shown!!.items.single())
@@ -188,6 +250,7 @@ class LibraryScreenTest {
         idle()
 
         assertEquals(listOf(true, true, false, false), sent.map { it.message.requestInsertUrls.playNow })
+        assertTrue(sent.all { it.message.requestInsertUrls.urlsList == listOf("file:///chopin/1.ogg") })
     }
 
     @Test
@@ -469,7 +532,7 @@ class LibraryScreenTest {
     @Test
     fun aSearchedSongOpenedPlaysUnlessClementineIsPlaying() {
         val sent = mutableListOf<ClementineMessage>()
-        val library = viewModel(sent)
+        val library = viewModel(sent, tap = SongTap.ADD)
         library.setFilter("nocturne b")
         idle()
         val song = library.state.value.search!!.sections.songs.single()

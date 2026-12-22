@@ -42,11 +42,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.AddAction
 import de.qspool.clementineremote.backend.database.SongSelectItem
+import de.qspool.clementineremote.ui.browse.MarkPlayingSong
 
 /**
  * Search: a search bar that asks Clementine to search its library and internet services, and the
  * results in sections by what matched: the best match, songs, artists, albums, radio stations and
- * the rest. Tapping a song adds it to the playlist; an artist or album opens. A long press offers
+ * the rest. Tapping a song plays it, or adds it to the playlist; an artist or album opens. A long press offers
  * the other ways to put it on the playlist.
  */
 @Composable
@@ -61,16 +62,19 @@ fun SearchScreen(viewModel: SearchViewModel) {
                 .show()
         }
     }
-    SearchContent(
-        state,
-        icon = viewModel.icon,
-        onSearch = viewModel::search,
-        onOpen = viewModel::open,
-        onSeeAll = viewModel::seeAll,
-        onBack = { viewModel.back() },
-        onAdd = viewModel::addToPlaylist,
-        canPlayNext = canPlayNext,
-    )
+    MarkPlayingSong {
+        SearchContent(
+            state,
+            icon = viewModel.icon,
+            onSearch = viewModel::search,
+            onOpen = viewModel::open,
+            onSeeAll = viewModel::seeAll,
+            onBack = { viewModel.back() },
+            onPlay = viewModel::playAll,
+            onAdd = viewModel::addToPlaylist,
+            canPlayNext = canPlayNext,
+        )
+    }
 }
 
 @Composable
@@ -84,6 +88,7 @@ internal fun SearchContent(
     modifier: Modifier = Modifier,
     icon: (String) -> Bitmap? = { null },
     canPlayNext: Boolean = false,
+    onPlay: (SongSelectItem) -> Unit = {},
 ) {
     val results = state.results
     Column(modifier.fillMaxSize()) {
@@ -108,6 +113,7 @@ internal fun SearchContent(
                 onOpen = onOpen,
                 onSeeAll = onSeeAll,
                 onBack = onBack,
+                onPlay = onPlay,
                 onAdd = onAdd,
                 onDownload = null,
                 canPlayNext = canPlayNext,

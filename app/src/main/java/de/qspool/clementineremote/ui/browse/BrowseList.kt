@@ -5,7 +5,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -49,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.AddAction
 import de.qspool.clementineremote.backend.database.SongSelectItem
+import de.qspool.clementineremote.ui.queue.PlayingTitle
 
 /**
  * Where each open level is scrolled to, the top level first, so going back shows the level where
@@ -115,7 +122,8 @@ internal fun BrowseItems(
 /**
  * An item of a level, of [kind]: tapping it runs [onClick]. A long press offers the ways to put
  * it on the playlist ([onAdd]) and, with [onKeep] and [onSelect], keeping it on this phone and
- * selecting it; while [selecting], it runs [onSelect] straight away.
+ * selecting it; while [selecting], it runs [onSelect] straight away. The song playing
+ * ([LocalPlayingSong]) is marked, as in the queue.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -133,7 +141,10 @@ internal fun BrowseRow(
     var menu by remember { mutableStateOf(false) }
     Box {
         ListItem(
-            headlineContent = { Text(item.listTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            headlineContent = {
+                val playing = LocalPlayingSong.current?.takeIf { kind == ItemKind.SONG && it.matches(item) }
+                PlayingTitle(item.listTitle, marked = playing != null, playing = playing?.isPlaying == true)
+            },
             supportingContent = { Text(item.listSubtitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingContent = { Leading(kind, item) },
             colors = ListItemDefaults.colors(
@@ -216,6 +227,42 @@ internal fun BrowseSelectionBar(
                 IconButton(onClick = onDownload, modifier = Modifier.testTag("${tag}Download")) {
                     Icon(painterResource(R.drawable.ic_download), stringResource(R.string.menu_download))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * What to do with all of an opened artist or album: play it, add it to the playlist, or with
+ * [onDownload], download it.
+ */
+@Composable
+internal fun OpenedActions(onPlay: () -> Unit, onAdd: () -> Unit, onDownload: (() -> Unit)?, tag: String) {
+    // Wraps, for long translations and large text.
+    FlowRow(
+        Modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            onClick = onPlay,
+            modifier = Modifier.testTag("${tag}PlayAll"),
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+        ) {
+            Icon(painterResource(R.drawable.ic_player_play), contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.internet_play), modifier = Modifier.padding(start = 8.dp))
+        }
+        FilledTonalButton(
+            onClick = onAdd,
+            modifier = Modifier.testTag("${tag}AddAll"),
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+        ) {
+            Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.library_add_to_playlist), modifier = Modifier.padding(start = 8.dp))
+        }
+        if (onDownload != null) {
+            FilledTonalIconButton(onClick = onDownload, modifier = Modifier.testTag("${tag}DownloadAll")) {
+                Icon(painterResource(R.drawable.ic_download), stringResource(R.string.menu_download))
             }
         }
     }

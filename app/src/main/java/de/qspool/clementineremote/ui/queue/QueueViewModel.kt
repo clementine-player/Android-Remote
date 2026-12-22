@@ -3,6 +3,7 @@ package de.qspool.clementineremote.ui.queue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.qspool.clementineremote.App
+import de.qspool.clementineremote.backend.PhonePlaylist
 import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.downloader.DownloadManager
 import de.qspool.clementineremote.backend.listener.OnPlaylistReceivedListener
@@ -15,12 +16,16 @@ import de.qspool.clementineremote.backend.sync.RefreshPolicy
 import de.qspool.clementineremote.backend.sync.SyncRule
 import de.qspool.clementineremote.backend.sync.SyncSources
 import de.qspool.clementineremote.backend.sync.Syncer
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -56,6 +61,8 @@ class QueueViewModel(
     val syncFrom: StateFlow<RemoteRepository.Syncing> = RemoteRepository.syncing,
     /** Makes rules keeping music on this phone, and syncs them. */
     private val keepRules: (List<SyncRule>) -> Unit = Syncer::keep,
+    /** Changes when a song tapped plays from this phone's playlist. */
+    phonePlays: Flow<Int> = PhonePlaylist.shared.plays,
 ) : ViewModel() {
 
     private val playlists = App.Clementine.playlistManager
@@ -96,6 +103,8 @@ class QueueViewModel(
 
     init {
         playlists.addOnPlaylistReceivedListener(listener)
+        // The queue then shows what's playing, rather than a playlist picked before.
+        phonePlays.drop(1).onEach { shownId.value = null }.launchIn(viewModelScope)
     }
 
     override fun onCleared() {

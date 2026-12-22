@@ -12,7 +12,9 @@ import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.AddAction
 import de.qspool.clementineremote.backend.Clementine
 import de.qspool.clementineremote.backend.ClementineLibraryDownloader
+import de.qspool.clementineremote.backend.PhonePlaylist
 import de.qspool.clementineremote.backend.RemoteRepository
+import de.qspool.clementineremote.backend.SongTap
 import de.qspool.clementineremote.backend.database.DynamicSongQuery
 import de.qspool.clementineremote.backend.database.SongSelectItem
 import de.qspool.clementineremote.backend.downloader.DownloadManager
@@ -27,6 +29,7 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Brow
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.BrowseAddResult
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.DownloadItem
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestInsertUrls
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestSmartPlaylistAdd
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSmartPlaylistAdd
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SmartPlaylist
@@ -38,6 +41,7 @@ import de.qspool.clementineremote.ui.browse.BrowseLevel
 import de.qspool.clementineremote.ui.browse.ItemKind
 import de.qspool.clementineremote.ui.browse.SongBrowser
 import de.qspool.clementineremote.ui.search.SearchCandidate
+import de.qspool.clementineremote.ui.search.SearchPage
 import de.qspool.clementineremote.ui.search.SearchResults
 import de.qspool.clementineremote.ui.search.SearchSection
 import de.qspool.clementineremote.ui.search.SearchSections
@@ -139,6 +143,10 @@ class LibraryViewModel(
     private val albumsOf: (List<String>, List<String>) -> List<Pair<String, String>> = { fields, values ->
         LibraryDatabaseHelper().openDatabase(SQLiteDatabase.OPEN_READONLY).use { SyncSources.albums(it, fields, values) }
     },
+    /** What tapping a song does. */
+    private val songTap: () -> SongTap = { SongTap.chosen(App.getPreferences()) },
+    /** Plays songs from this phone's own playlist; false if this Clementine can't. */
+    private val playOnPhonePlaylist: (RequestInsertUrls.Builder.() -> Unit) -> Boolean = PhonePlaylist.shared::play,
 ) : ViewModel() {
 
     private val browser = SongBrowser(newQuery)
@@ -320,13 +328,13 @@ class LibraryViewModel(
     }
 
     /**
-     * Opens an item: the level below it, or for a song, adds it to the playlist, and plays it if
-     * Clementine isn't playing, as double-clicking a song in Clementine does.
+     * Opens an item: the level below it, or for a song, plays it and those after it, or adds it to
+     * the playlist, as [SongTap] says.
      */
     fun open(item: SongSelectItem) {
         val shown = _state.value.shown ?: return
         if (shown.kind == ItemKind.SONG) {
-            addToPlaylist(listOf(item), AddAction.PLAY_IF_STOPPED)
+            tap(songTap().songs(shown.items, item), browser)
             return
         }
         // Cancel any prior pending open and check depth/identity to prevent double-tap duplicates
@@ -386,12 +394,14 @@ class LibraryViewModel(
     }
 
     /**
-     * Opens a search result: the level below an artist or album, or for a song, adds it to the
-     * playlist, and plays it if Clementine isn't playing, as [open] does.
+     * Opens a search result: the level below an artist or album, or for a song, plays it or adds
+     * it to the playlist, as [open] does. An opened album's songs follow each other; others only
+     * matched the search, so they play alone.
      */
     fun openResult(item: SongSelectItem) {
         if (item.level == SEARCH_SONG_LEVEL) {
-            addResults(listOf(item), AddAction.PLAY_IF_STOPPED)
+            val page = _state.value.search?.pages?.lastOrNull() as? SearchPage.Opened
+            tap(songTap().songs(page?.level?.items.orEmpty(), item), searchBrowser)
             return
         }
         // Cancel earlier opens and check search identity so double-taps or seeAll/back don't race.
@@ -439,7 +449,33 @@ class LibraryViewModel(
     fun addToPlaylist(items: List<SongSelectItem>, action: AddAction = AddAction.APPEND) =
         add(items, action) { songUrls(items) }
 
-    private fun add(items: List<SongSelectItem>, action: AddAction, urls: () -> List<String>) {
+    /** Plays all the songs of [item], such as an album, where a tap on a song plays them. */
+    fun playAll(item: SongSelectItem) = play(listOf(item), browser)
+
+    /** Plays all the songs of a search result [item], as [playAll] does. */
+    fun playAllResults(item: SongSelectItem) = play(listOf(item), searchBrowser)
+
+    /** Does what tapping a song does with [songs] of [from]: the one tapped, and any that go with it. */
+    private fun tap(songs: List<SongSelectItem>, from: SongBrowser) {
+        if (songTap() == SongTap.ADD) {
+            add(songs, AddAction.PLAY_IF_STOPPED) { from.songs(songs).mapNotNull { it.url } }
+        } else {
+            play(songs, from)
+        }
+    }
+
+    private fun play(items: List<SongSelectItem>, from: SongBrowser) =
+        add(items, AddAction.PLAY_NOW, onPhonePlaylist = songTap() == SongTap.PLAY_FROM_HERE) {
+            from.songs(items).mapNotNull { it.url }
+        }
+
+    /** With [onPhonePlaylist], this phone's playlist takes them instead, where Clementine can. */
+    private fun add(
+        items: List<SongSelectItem>,
+        action: AddAction,
+        onPhonePlaylist: Boolean = false,
+        urls: () -> List<String>,
+    ) {
         viewModelScope.launch {
             val urls = withContext(io) {
                 try {
@@ -449,6 +485,10 @@ class LibraryViewModel(
                 }
             }
             if (urls.isEmpty()) {
+                return@launch
+            }
+            // Playing it shows in the player, so there's nothing to say.
+            if (onPhonePlaylist && playOnPhonePlaylist { addAllUrls(urls) }) {
                 return@launch
             }
             val playlist = App.Clementine.playlistManager.activePlaylistId

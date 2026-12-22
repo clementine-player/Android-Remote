@@ -8,17 +8,29 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import de.qspool.clementineremote.R
 
 /**
  * The now-playing mark: three bars that rise and fall while the song plays, and stand still,
@@ -60,4 +72,27 @@ private fun bounce(millis: Int): InfiniteRepeatableSpec<Float> =
 
 private fun mutableFloat(value: Float): State<Float> = object : State<Float> {
     override val value = value
+}
+
+/** A song's title, [marked] if it's the one Clementine is on: moving while it's [playing]. */
+@Composable
+internal fun PlayingTitle(title: String, marked: Boolean, playing: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (marked) {
+            // Read out with the song, which is otherwise marked only by colour.
+            PlayingBars(
+                playing = playing,
+                color = MaterialTheme.colorScheme.primary,
+                description = stringResource(R.string.queue_playing),
+                modifier = Modifier.size(16.dp).testTag("playingBars"),
+            )
+        }
+        Text(
+            title,
+            color = if (marked) MaterialTheme.colorScheme.primary else Color.Unspecified,
+            fontWeight = if (marked) FontWeight.Medium else null,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

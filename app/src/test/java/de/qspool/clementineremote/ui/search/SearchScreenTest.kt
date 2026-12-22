@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.backend.Clementine
+import de.qspool.clementineremote.backend.SongTap
 import de.qspool.clementineremote.backend.database.DynamicSongQuery
 import de.qspool.clementineremote.backend.globalsearch.GlobalSearchDatabaseHelper
 import de.qspool.clementineremote.backend.globalsearch.GlobalSearchManager
@@ -23,6 +24,7 @@ import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.GlobalSearchStatus
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Message
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestInsertUrls
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseGlobalSearchStatus
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SongMetadata
 import de.qspool.clementineremote.ui.browse.ItemKind
@@ -76,7 +78,11 @@ class SearchScreenTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
-    private fun viewModel(sent: MutableList<ClementineMessage>) = SearchViewModel(
+    private fun viewModel(
+        sent: MutableList<ClementineMessage>,
+        tap: SongTap = SongTap.PLAY_FROM_HERE,
+        onPhone: MutableList<List<String>> = mutableListOf(),
+    ) = SearchViewModel(
         send = { sent += it },
         newQuery = { id -> TestQuery(id) },
         candidates = { id -> open().use { globalSearchCandidates(it, id) } },
@@ -84,6 +90,10 @@ class SearchScreenTest {
         icon = { null },
         io = Dispatchers.Unconfined,
         listenToClementine = false,
+        songTap = { tap },
+        playOnPhonePlaylist = { songs ->
+            onPhone.add(RequestInsertUrls.newBuilder().apply(songs).songsList.map { it.filename })
+        },
     )
 
     @Test
@@ -112,9 +122,10 @@ class SearchScreenTest {
     }
 
     @Test
-    fun opensAnAlbumAndAddsItsSongs() {
+    fun opensAnAlbumAndPlaysOrAddsItsSongs() {
         val sent = mutableListOf<ClementineMessage>()
-        val search = viewModel(sent)
+        val onPhone = mutableListOf<List<String>>()
+        val search = viewModel(sent, onPhone = onPhone)
         search.search("Gymnopédies")
         search.update(7, finished = true)
         idle()
@@ -126,15 +137,17 @@ class SearchScreenTest {
         assertEquals(ItemKind.SONG, page.level.kind)
         assertEquals(listOf("Gymnopédie No. 1", "Gymnopédie No. 2"), page.level.items.map { it.listTitle })
 
-        // A song is added to the playlist, as Clementine described it.
+        // A song plays with those after it, as Clementine described them, and so does the album.
         search.open(page.level.items[1])
+        search.open(page.level.items[0])
+        search.playAll(page.level.opened!!)
         idle()
-        assertEquals(MsgType.INSERT_URLS, sent.last().messageType)
-        assertEquals(listOf("satie-2"), sent.last().message.requestInsertUrls.songsList.map { it.filename })
+        assertEquals(listOf(listOf("satie-2"), listOf("satie-1", "satie-2"), listOf("satie-1", "satie-2")), onPhone)
 
-        // So is all of the album.
+        // All of the album can be added to the playlist too.
         search.addToPlaylist(listOf(page.level.opened!!))
         idle()
+        assertEquals(MsgType.INSERT_URLS, sent.last().messageType)
         assertEquals(listOf("satie-1", "satie-2"), sent.last().message.requestInsertUrls.songsList.map { it.filename })
 
         assertTrue(search.back())
@@ -144,7 +157,7 @@ class SearchScreenTest {
     @Test
     fun aSongOpenedPlaysUnlessClementineIsPlaying() {
         val sent = mutableListOf<ClementineMessage>()
-        val search = viewModel(sent)
+        val search = viewModel(sent, tap = SongTap.ADD)
         search.search("Gymnopédie")
         search.update(7, finished = true)
         idle()

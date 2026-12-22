@@ -39,6 +39,7 @@ import de.qspool.clementineremote.BuildConfig
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.Clementine
+import de.qspool.clementineremote.backend.SongTap
 import de.qspool.clementineremote.backend.downloader.DownloadNetwork
 import de.qspool.clementineremote.backend.downloader.DownloadVolume
 import de.qspool.clementineremote.backend.downloader.MediaStoreDownloadStorage
@@ -120,6 +121,13 @@ private fun PlayerSettings(store: PreferenceStore) {
 @Composable
 private fun LibrarySettings(store: PreferenceStore) {
     SettingsHeading(stringResource(R.string.pref_cat_library))
+    val taps = SongTap.entries
+    StringChoiceSetting(
+        store, SharedPreferencesKeys.SP_SONG_TAP, SongTap.PLAY_FROM_HERE.value, R.string.pref_song_tap,
+        R.string.pref_song_tap_summary,
+        taps.map { stringResource(it.label) }, taps.map { it.value },
+        explanations = taps.map { stringResource(it.explanation) },
+    )
     StringChoiceSetting(
         store, SharedPreferencesKeys.SP_LIBRARY_GROUPING, LibraryQuery.DEFAULT_GROUPING, R.string.pref_library_grouping_title,
         R.string.pref_library_grouping_summary,
@@ -362,6 +370,7 @@ private fun StringChoiceSetting(
     labels: List<String>,
     values: List<String>,
     enabled: Boolean = true,
+    explanations: List<String> = emptyList(),
 ) {
     val value = store.string(key, default)
     val label = labels.getOrNull(values.indexOf(value)) ?: value
@@ -369,9 +378,23 @@ private fun StringChoiceSetting(
         stringResource(title),
         // The summaries are "%s" or "%1$s" ones, as ListPreference had them.
         stringResource(summary).replace("%1\$s", label).replace("%s", label),
-        key, labels, values, value, enabled,
+        key, labels, values, value, enabled, explanations,
     ) { store.set(key, it) }
 }
+
+private val SongTap.label: Int
+    get() = when (this) {
+        SongTap.PLAY_FROM_HERE -> R.string.pref_song_tap_phone
+        SongTap.PLAY_FROM_HERE_IN_PLAYLIST -> R.string.pref_song_tap_current
+        SongTap.ADD -> R.string.pref_song_tap_add
+    }
+
+private val SongTap.explanation: Int
+    get() = when (this) {
+        SongTap.PLAY_FROM_HERE -> R.string.pref_song_tap_phone_summary
+        SongTap.PLAY_FROM_HERE_IN_PLAYLIST -> R.string.pref_song_tap_current_summary
+        SongTap.ADD -> R.string.pref_song_tap_add_summary
+    }
 
 private const val PAUSE = "-1"
 private const val DEFAULT_CALL_VOLUME = "20"

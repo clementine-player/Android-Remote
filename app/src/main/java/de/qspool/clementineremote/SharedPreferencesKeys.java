@@ -55,6 +55,12 @@ public class SharedPreferencesKeys {
 
     public final static String SP_LIBRARY_SORTING = "pref_library_sorting";
 
+    /** What tapping a song does: a SongTap value. */
+    public final static String SP_SONG_TAP = "pref_song_tap";
+
+    /** The playlist songs tapped on this phone play from (PhonePlaylist), with the Clementine it's in after this. */
+    public final static String SP_PHONE_PLAYLIST = "phone_playlist_";
+
     /** The switch for Wi-Fi only downloads that Download over replaced, read until it's set. */
     public final static String SP_WIFI_ONLY = "pref_dl_wifi_only";
 

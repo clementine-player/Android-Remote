@@ -4,17 +4,13 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +44,7 @@ import de.qspool.clementineremote.ui.browse.BrowseLevel
 import de.qspool.clementineremote.ui.browse.BrowseRow
 import de.qspool.clementineremote.ui.browse.BrowseSelectionBar
 import de.qspool.clementineremote.ui.browse.ItemKind
+import de.qspool.clementineremote.ui.browse.OpenedActions
 
 /** A section of search results. */
 enum class SearchSection(@StringRes val title: Int, val kind: ItemKind) {
@@ -104,9 +101,9 @@ internal fun uniqueKeys(section: SearchSection, results: List<SearchItem>): List
 private const val SHOWN = 4
 
 /**
- * Search results: their sections, or the page opened from them. Tapping a song or station adds it
- * to the playlist ([onOpen]); an artist or album opens ([onOpen] too); See all shows all of a
- * section. A long press offers the other ways to put it on the playlist ([onAdd]); on a page, it
+ * Search results: their sections, or the page opened from them. Tapping a song or station plays
+ * it, or adds it to the playlist ([onOpen]); an artist or album opens ([onOpen] too); See all shows
+ * all of a section. A long press offers the other ways to put it on the playlist ([onAdd]); on a page, it
  * also offers selecting items to add, or with [onDownload], download.
  * The sections are tagged "[tag]Sections", a page's list "[tag]Results", for tests.
  *
@@ -119,6 +116,7 @@ internal fun SearchResultsContent(
     onOpen: (SongSelectItem) -> Unit,
     onSeeAll: (SearchSection) -> Unit,
     onBack: () -> Unit,
+    onPlay: (SongSelectItem) -> Unit,
     onAdd: (List<SongSelectItem>, AddAction) -> Unit,
     onDownload: ((List<SongSelectItem>) -> Unit)?,
     tag: String,
@@ -135,10 +133,10 @@ internal fun SearchResultsContent(
                 page.section.kind,
                 page.section.items(results.sections).map { it.toSongSelectItem(resources, page.section, icon) },
             )
-            Page(level, resources.getString(page.section.title), opened = null, onOpen, onBack, onAdd, onDownload, canPlayNext, tag, modifier)
+            Page(level, resources.getString(page.section.title), opened = null, onOpen, onBack, onPlay, onAdd, onDownload, canPlayNext, tag, modifier)
         }
         is SearchPage.Opened ->
-            Page(page.level, page.level.opened?.listTitle.orEmpty(), page.level.opened, onOpen, onBack, onAdd, onDownload, canPlayNext, tag, modifier)
+            Page(page.level, page.level.opened?.listTitle.orEmpty(), page.level.opened, onOpen, onBack, onPlay, onAdd, onDownload, canPlayNext, tag, modifier)
     }
 }
 
@@ -233,6 +231,7 @@ private fun Page(
     opened: SongSelectItem?,
     onOpen: (SongSelectItem) -> Unit,
     onBack: () -> Unit,
+    onPlay: (SongSelectItem) -> Unit,
     onAdd: (List<SongSelectItem>, AddAction) -> Unit,
     onDownload: ((List<SongSelectItem>) -> Unit)?,
     canPlayNext: Boolean,
@@ -292,18 +291,12 @@ private fun Page(
                     }
                 }
                 if (opened != null) {
-                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { onAdd(listOf(opened), AddAction.APPEND) }, modifier = Modifier.testTag("${tag}AddAll")) {
-                            Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(stringResource(R.string.library_add_to_playlist), modifier = Modifier.padding(start = 8.dp))
-                        }
-                        if (onDownload != null) {
-                            FilledTonalButton(onClick = { onDownload(listOf(opened)) }, modifier = Modifier.testTag("${tag}DownloadAll")) {
-                                Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text(stringResource(R.string.menu_download), modifier = Modifier.padding(start = 8.dp))
-                            }
-                        }
-                    }
+                    OpenedActions(
+                        onPlay = { onPlay(opened) },
+                        onAdd = { onAdd(listOf(opened), AddAction.APPEND) },
+                        onDownload = onDownload?.let { download -> { download(listOf(opened)) } },
+                        tag = tag,
+                    )
                 }
             }
         }
