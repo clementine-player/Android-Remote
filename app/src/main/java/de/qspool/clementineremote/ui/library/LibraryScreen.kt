@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -70,6 +69,8 @@ import de.qspool.clementineremote.ui.browse.BrowseLevel
 import de.qspool.clementineremote.ui.browse.BrowseSelectionBar
 import de.qspool.clementineremote.ui.browse.BrowseTile
 import de.qspool.clementineremote.ui.browse.ItemKind
+import de.qspool.clementineremote.ui.browse.MarkPlayingSong
+import de.qspool.clementineremote.ui.browse.OpenedActions
 import de.qspool.clementineremote.ui.browse.rememberLevelListState
 import de.qspool.clementineremote.ui.downloads.KeepSheet
 import de.qspool.clementineremote.ui.search.SearchResultsContent
@@ -77,8 +78,9 @@ import de.qspool.clementineremote.ui.search.SearchSection
 
 /**
  * The library: Clementine's library, browsed level by level (artists, their albums, their songs).
- * Tapping a song adds it to the playlist; a long press offers the other ways to put an item on the
- * playlist, keeping artists and albums on this phone, and selecting items to add or download.
+ * Tapping a song plays it and those after it, or adds it to the playlist, as
+ * [de.qspool.clementineremote.backend.SongTap] says; a long press offers the other ways to put an
+ * item on the playlist, keeping artists and albums on this phone, and selecting items to add or download.
  * Searching it shows what matched in sections, as the Search screen does. Pulling down downloads
  * the library from Clementine again.
  */
@@ -107,27 +109,31 @@ fun LibraryScreen(viewModel: LibraryViewModel) {
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }
     }
-    LibraryContent(
-        state,
-        onOpen = viewModel::open,
-        onBack = { viewModel.back() },
-        onSyncLibrary = viewModel::sync,
-        onAdd = viewModel::addToPlaylist,
-        onDownload = viewModel::downloadSongs,
-        results = ResultActions(
-            onOpen = viewModel::openResult,
-            onSeeAll = viewModel::seeAll,
-            onBack = { viewModel.backInResults() },
-            onAdd = viewModel::addResults,
-            onDownload = viewModel::downloadResults,
-        ),
-        canPlayNext = canPlayNext,
-        canKeep = { syncFrom.available && viewModel.canKeep(it) },
-        onKeep = { keeping = it },
-        smartPlaylists = smartPlaylists,
-        onPlaySmartPlaylist = viewModel::play,
-        onKeepSmartPlaylist = if (syncFrom.available) ({ keepingSmart = it }) else null,
-    )
+    MarkPlayingSong {
+        LibraryContent(
+            state,
+            onOpen = viewModel::open,
+            onBack = { viewModel.back() },
+            onSyncLibrary = viewModel::sync,
+            onAdd = viewModel::addToPlaylist,
+            onDownload = viewModel::downloadSongs,
+            results = ResultActions(
+                onOpen = viewModel::openResult,
+                onSeeAll = viewModel::seeAll,
+                onBack = { viewModel.backInResults() },
+                onPlay = viewModel::playAllResults,
+                onAdd = viewModel::addResults,
+                onDownload = viewModel::downloadResults,
+            ),
+            canPlayNext = canPlayNext,
+            canKeep = { syncFrom.available && viewModel.canKeep(it) },
+            onKeep = { keeping = it },
+            smartPlaylists = smartPlaylists,
+            onPlaySmartPlaylist = viewModel::play,
+            onPlay = viewModel::playAll,
+            onKeepSmartPlaylist = if (syncFrom.available) ({ keepingSmart = it }) else null,
+        )
+    }
     keeping?.let { item ->
         KeepSheet(
             item.listTitle,
@@ -153,6 +159,7 @@ internal class ResultActions(
     val onOpen: (SongSelectItem) -> Unit = {},
     val onSeeAll: (SearchSection) -> Unit = {},
     val onBack: () -> Unit = {},
+    val onPlay: (SongSelectItem) -> Unit = {},
     val onAdd: (List<SongSelectItem>, AddAction) -> Unit = { _, _ -> },
     val onDownload: (List<SongSelectItem>) -> Unit = {},
 )
@@ -175,6 +182,8 @@ internal fun LibraryContent(
     smartPlaylists: List<SmartPlaylist> = emptyList(),
     onPlaySmartPlaylist: (SmartPlaylist, AddAction) -> Unit = { _, _ -> },
     onKeepSmartPlaylist: ((SmartPlaylist) -> Unit)? = null,
+    /** Plays all of an opened item. */
+    onPlay: (SongSelectItem) -> Unit = {},
 ) {
     val shown = state.shown
     // Whether the smart playlists are listed, as the folder holding them is opened.
@@ -214,7 +223,7 @@ internal fun LibraryContent(
                 },
                 tag = "library",
             )
-            shown?.opened != null -> Opened(shown, onBack, onAdd, onDownload)
+            shown?.opened != null -> Opened(shown, onBack, onPlay, onAdd, onDownload)
             else -> Top(shown)
         }
 
@@ -235,6 +244,7 @@ internal fun LibraryContent(
                     onOpen = results.onOpen,
                     onSeeAll = results.onSeeAll,
                     onBack = results.onBack,
+                    onPlay = results.onPlay,
                     onAdd = results.onAdd,
                     onDownload = results.onDownload,
                     tag = "library",
@@ -414,6 +424,7 @@ private fun Top(shown: BrowseLevel?) {
 private fun Opened(
     shown: BrowseLevel,
     onBack: () -> Unit,
+    onPlay: (SongSelectItem) -> Unit,
     onAdd: (List<SongSelectItem>, AddAction) -> Unit,
     onDownload: (List<SongSelectItem>) -> Unit,
 ) {
@@ -439,16 +450,12 @@ private fun Opened(
                 )
             }
         }
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onAdd(listOf(opened), AddAction.APPEND) }, modifier = Modifier.testTag("libraryAddAll")) {
-                Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.library_add_to_playlist), modifier = Modifier.padding(start = 8.dp))
-            }
-            FilledTonalButton(onClick = { onDownload(listOf(opened)) }, modifier = Modifier.testTag("libraryDownloadAll")) {
-                Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.menu_download), modifier = Modifier.padding(start = 8.dp))
-            }
-        }
+        OpenedActions(
+            onPlay = { onPlay(opened) },
+            onAdd = { onAdd(listOf(opened), AddAction.APPEND) },
+            onDownload = { onDownload(listOf(opened)) },
+            tag = "library",
+        )
     }
 }
 

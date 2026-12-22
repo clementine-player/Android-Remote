@@ -45,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -285,24 +284,7 @@ private fun Songs(
             val isSelected = song.index in selection
             ListItem(
                 headlineContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (playing) {
-                            // Read out with the song, which is otherwise marked only by colour.
-                            PlayingBars(
-                                playing = state.isPlaying,
-                                color = MaterialTheme.colorScheme.primary,
-                                description = stringResource(R.string.queue_playing),
-                                modifier = Modifier.size(16.dp).testTag("playingBars"),
-                            )
-                        }
-                        Text(
-                            song.title,
-                            color = if (playing) MaterialTheme.colorScheme.primary else Color.Unspecified,
-                            fontWeight = if (playing) FontWeight.Medium else null,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    PlayingTitle(song.title, marked = playing, playing = state.isPlaying)
                 },
                 supportingContent = {
                     Text(

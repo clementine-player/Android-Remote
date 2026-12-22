@@ -254,6 +254,25 @@
     <string name="pref_volume_inc_title">Volume change level</string>
     <string name="pref_volume_inc_summary">Current volume change level : %s</string>
 
+    <!-- A setting: what tapping a song in the library or search results does. Its choices follow.
+         The same in the iOS app. -->
+    <string name="pref_song_tap">When I tap a song</string>
+    <string name="pref_song_tap_summary" translatable="false">%1$s</string>
+    <!-- A choice under When I tap a song: plays the song and the ones after it. The same in the iOS app. -->
+    <string name="pref_song_tap_phone">Play from here</string>
+    <!-- Under Play from here, in Settings. The same in the iOS app. -->
+    <string name="pref_song_tap_phone_summary">Plays the song and the ones after it, in a playlist just for this phone. Each tap replaces what\'s in that playlist.</string>
+    <!-- A choice under When I tap a song: adds the song and the ones after it to the current playlist, and plays it. The same in the iOS app. -->
+    <string name="pref_song_tap_current">Play from here in the current playlist</string>
+    <!-- Under Play from here in the current playlist, in Settings. The same in the iOS app. -->
+    <string name="pref_song_tap_current_summary">Adds the song and the ones after it to the current playlist, and plays it.</string>
+    <!-- A choice under When I tap a song: adds just that song to the current playlist. The same in the iOS app. -->
+    <string name="pref_song_tap_add">Add to the current playlist</string>
+    <!-- Under Add to the current playlist, in Settings. The same in the iOS app. -->
+    <string name="pref_song_tap_add_summary">Adds just that song, and plays it if nothing is playing.</string>
+    <!-- The name of the playlist the app creates in Clementine, which songs tapped on the phone play from. -->
+    <string name="phone_playlist_name">Phone</string>
+
     <string name="pref_library_sorting_title">Sorting</string>
     <string name="pref_library_sorting_summary">The library is sorted in %1$s order.</string>
     <!-- Choices are separate strings, not a string-array: Transifex leaves an array's untranslated

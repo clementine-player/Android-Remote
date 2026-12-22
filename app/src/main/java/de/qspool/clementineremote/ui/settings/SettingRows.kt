@@ -133,6 +133,8 @@ internal fun ChoiceSetting(
     values: List<String>,
     value: String,
     enabled: Boolean = true,
+    /** What each choice does, under its label, for those that need it. */
+    explanations: List<String> = emptyList(),
     onChoose: (String) -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -143,7 +145,7 @@ internal fun ChoiceSetting(
             title = { Text(title) },
             text = {
                 Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-                    labels.zip(values).forEach { (label, choice) ->
+                    labels.zip(values).forEachIndexed { index, (label, choice) ->
                         Row(
                             Modifier.fillMaxWidth()
                                 .selectable(choice == value, role = Role.RadioButton) {
@@ -155,7 +157,16 @@ internal fun ChoiceSetting(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = choice == value, onClick = null)
-                            Text(label, Modifier.padding(start = 16.dp), style = MaterialTheme.typography.bodyLarge)
+                            Column(Modifier.padding(start = 16.dp)) {
+                                Text(label, style = MaterialTheme.typography.bodyLarge)
+                                explanations.getOrNull(index)?.let {
+                                    Text(
+                                        it,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

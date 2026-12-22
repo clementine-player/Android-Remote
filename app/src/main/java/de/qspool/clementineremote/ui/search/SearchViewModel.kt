@@ -9,7 +9,9 @@ import de.qspool.clementineremote.App
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.AddAction
 import de.qspool.clementineremote.backend.Clementine
+import de.qspool.clementineremote.backend.PhonePlaylist
 import de.qspool.clementineremote.backend.RemoteRepository
+import de.qspool.clementineremote.backend.SongTap
 import de.qspool.clementineremote.backend.database.DynamicSongQuery
 import de.qspool.clementineremote.backend.database.SongSelectItem
 import de.qspool.clementineremote.backend.globalsearch.GlobalSearchDatabaseHelper
@@ -19,6 +21,7 @@ import de.qspool.clementineremote.backend.listener.OnGlobalSearchResponseListene
 import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineMessageFactory
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.GlobalSearchStatus
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestInsertUrls
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SongMetadata
 import de.qspool.clementineremote.ui.browse.SongBrowser
 import kotlinx.coroutines.CoroutineDispatcher
@@ -68,6 +71,10 @@ class SearchViewModel(
     val canPlayNext: StateFlow<Boolean> = RemoteRepository.canEnqueueNext,
     /** Empties a playlist, by its id. */
     private val clearPlaylist: (Int) -> Unit = { App.Clementine.playlistManager.clearPlaylist(it) },
+    /** What tapping a song does. */
+    private val songTap: () -> SongTap = { SongTap.chosen(App.getPreferences()) },
+    /** Plays songs from this phone's own playlist; false if this Clementine can't. */
+    private val playOnPhonePlaylist: (RequestInsertUrls.Builder.() -> Unit) -> Boolean = PhonePlaylist.shared::play,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SearchState())
@@ -218,12 +225,16 @@ class SearchViewModel(
     }
 
     /**
-     * Opens a result: the level below an artist or album, or for a song, adds it to the playlist,
-     * and plays it if Clementine isn't playing, as double-clicking a song in Clementine does.
+     * Opens a result: the level below an artist or album, or for a song, plays it or adds it to
+     * the playlist, as [SongTap] says. An opened album's songs follow each other, so those after it
+     * can play too; others only matched the search, so they play alone.
      */
     fun open(item: SongSelectItem) {
         if (item.level == SONG_LEVEL) {
-            addToPlaylist(listOf(item), AddAction.PLAY_IF_STOPPED)
+            val tap = songTap()
+            val page = _state.value.results?.pages?.lastOrNull() as? SearchPage.Opened
+            val songs = tap.songs(page?.level?.items.orEmpty(), item)
+            if (tap == SongTap.ADD) addToPlaylist(songs, AddAction.PLAY_IF_STOPPED) else play(songs)
             return
         }
         val id = searchId ?: return
@@ -282,7 +293,17 @@ class SearchViewModel(
      * Adds the songs of [items] (songs, or whatever groups them) to the playlist playing, doing
      * [action]. A new playlist is named after the first of them.
      */
-    fun addToPlaylist(items: List<SongSelectItem>, action: AddAction = AddAction.APPEND) {
+    fun addToPlaylist(items: List<SongSelectItem>, action: AddAction = AddAction.APPEND) =
+        add(items, action, onPhonePlaylist = false)
+
+    /** Plays all the songs of [item], such as an album, where a tap on a song plays them. */
+    fun playAll(item: SongSelectItem) = play(listOf(item))
+
+    private fun play(items: List<SongSelectItem>) =
+        add(items, AddAction.PLAY_NOW, onPhonePlaylist = songTap() == SongTap.PLAY_FROM_HERE)
+
+    /** With [onPhonePlaylist], this phone's playlist takes them instead, where Clementine can. */
+    private fun add(items: List<SongSelectItem>, action: AddAction, onPhonePlaylist: Boolean) {
         val id = searchId ?: return
         viewModelScope.launch {
             val songs = withContext(io) {
@@ -293,6 +314,10 @@ class SearchViewModel(
                 }
             }
             if (songs.isEmpty()) {
+                return@launch
+            }
+            // Playing it shows in the player, so there's nothing to say.
+            if (onPhonePlaylist && playOnPhonePlaylist { addAllSongs(songs) }) {
                 return@launch
             }
             val playlist = App.Clementine.playlistManager.activePlaylistId

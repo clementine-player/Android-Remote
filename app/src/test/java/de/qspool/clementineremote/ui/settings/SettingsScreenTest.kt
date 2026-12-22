@@ -122,6 +122,15 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun choosesWhatTappingASongDoes() {
+        row(SharedPreferencesKeys.SP_SONG_TAP).performClick()
+        compose.onNode(hasText("Each tap replaces", substring = true)).assertExists()
+        compose.onNodeWithTag("${SharedPreferencesKeys.SP_SONG_TAP}_current").performClick()
+        assertEquals("current", preferences.getString(SharedPreferencesKeys.SP_SONG_TAP, null))
+        compose.onNodeWithText("Play from here in the current playlist").assertExists()
+    }
+
+    @Test
     fun portMustBeOneClementineCanListenOn() {
         row(SharedPreferencesKeys.SP_KEY_PORT).performClick()
         compose.onNodeWithTag("portField").performTextReplacement("0")

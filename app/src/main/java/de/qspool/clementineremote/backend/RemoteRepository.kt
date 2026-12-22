@@ -350,12 +350,14 @@ object RemoteRepository {
                     reportsState = ServerFeature.SERVER_FEATURE_SYNC_STATE in info.featuresList,
                     takesEdits = ServerFeature.SERVER_FEATURE_SYNC_EDITS in info.featuresList,
                 )
+                PhonePlaylist.shared.connected()
                 _smartPlaylists.value = emptyList()
                 if (ServerFeature.SERVER_FEATURE_SMART_PLAYLISTS in info.featuresList) {
                     send(ClementineMessage.getMessage(MsgType.REQUEST_SMART_PLAYLISTS))
                 }
                 refresh()
             }
+            MsgType.PLAYLISTS -> PhonePlaylist.shared.playlistsReceived()
             MsgType.BROWSE -> _browseMessages.tryEmit(
                 BrowseMessage.Browse(_browsing.value.connection, message.message.responseBrowse))
             MsgType.SYNC_MANIFEST -> _syncManifests.tryEmit(message.message.responseSyncManifest)
