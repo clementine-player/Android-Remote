@@ -2,12 +2,14 @@ package de.qspool.clementineremote.backend;
 
 import android.content.Intent;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ServiceController;
 
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -31,6 +33,24 @@ import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
 public class ClementineServiceTest {
+
+    private ServiceController<ClementineService> mService;
+
+    private ClementineService createService() {
+        mService = Robolectric.buildService(ClementineService.class).create();
+        return mService.get();
+    }
+
+    /**
+     * Destroys the service, as Android does. Otherwise its media session still listens to a
+     * connection made as the test ends, and starts during the next test, which fails.
+     */
+    @After
+    public void destroyService() {
+        if (mService != null) {
+            mService.destroy();
+        }
+    }
 
     @Test
     public void clementineStartingToPlayStartsPlaying() {
@@ -79,7 +99,7 @@ public class ClementineServiceTest {
         assertTrue(RemoteRepository.getBrowsing().getValue().getSupported());
         assertTrue(RemoteRepository.getCanEnqueueNext().getValue());
 
-        ClementineService service = Robolectric.buildService(ClementineService.class).create().get();
+        ClementineService service = createService();
         Intent startIntent = new Intent(RuntimeEnvironment.getApplication(), ClementineService.class);
         startIntent.putExtra(ClementineService.SERVICE_ID, ClementineService.SERVICE_START);
 
@@ -133,7 +153,7 @@ public class ClementineServiceTest {
     @Test
     public void staleDisconnectAfterSupersedingStartDoesNotStopForegroundOrService() throws Exception {
         App.Clementine = new Clementine();
-        ClementineService service = Robolectric.buildService(ClementineService.class).create().get();
+        ClementineService service = createService();
         Intent firstStart = new Intent(RuntimeEnvironment.getApplication(), ClementineService.class);
         firstStart.putExtra(ClementineService.SERVICE_ID, ClementineService.SERVICE_START);
 
@@ -209,7 +229,7 @@ public class ClementineServiceTest {
         }
         assertNotNull(closingConnection.mHandler);
 
-        ClementineService service = Robolectric.buildService(ClementineService.class).create().get();
+        ClementineService service = createService();
         App.ClementineConnection = closingConnection;
         service.mPlayerThread = oldThread;
 
