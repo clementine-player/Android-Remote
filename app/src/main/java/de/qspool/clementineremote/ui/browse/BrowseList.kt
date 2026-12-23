@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.AddAction
+import de.qspool.clementineremote.backend.covers.LibraryArtistImages
 import de.qspool.clementineremote.backend.database.SongSelectItem
 import de.qspool.clementineremote.ui.queue.PlayingBars
 import de.qspool.clementineremote.ui.queue.PlayingTitle
@@ -116,6 +118,13 @@ internal fun BrowseItems(
     @Composable
     fun Row(index: Int, section: BrowseSection? = null) {
         val item = shown.items[index]
+        val ahead = if (shown.kind == ItemKind.ARTIST) {
+            shown.items.subList(index + 1, minOf(index + 1 + ARTIST_AHEAD, shown.items.size))
+                .map(::artistName)
+                .filter { it.isNotEmpty() }
+        } else {
+            emptyList()
+        }
         BrowseRow(
             shown.kind, item, index in selection,
             onClick = { onClick(index, item) },
@@ -127,6 +136,7 @@ internal fun BrowseItems(
             compact = section != null,
             // Numbers from several albums, in a year, would be in no order.
             track = if (section?.kind == ItemKind.ALBUM) item.track else 0,
+            ahead = ahead,
         )
     }
 
@@ -263,6 +273,7 @@ internal fun BrowseRow(
     onKeep: (() -> Unit)? = null,
     compact: Boolean = false,
     track: Int = 0,
+    ahead: List<String> = emptyList(),
 ) {
     var menu by remember { mutableStateOf(false) }
     val playing = LocalPlayingSong.current?.takeIf { kind == ItemKind.SONG && it.matches(item) }
@@ -290,7 +301,7 @@ internal fun BrowseRow(
                 supportingContent = item.listSubtitle?.takeIf { it.isNotEmpty() }?.let { subtitle ->
                     { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 },
-                leadingContent = { Leading(kind, item) },
+                leadingContent = { Leading(kind, item, ahead) },
                 colors = ListItemDefaults.colors(containerColor = background),
                 modifier = modifier,
             )
@@ -363,9 +374,23 @@ internal fun AlbumSongRow(
     }
 }
 
-/** A tile for what an item groups; a search source shows its own icon, if Clementine sent one. */
+/** How many upcoming artist rows are requested ahead of a visible row. */
+internal const val ARTIST_AHEAD = 10
+
+/** The library artist name of a raw selection value, or empty for unknown / Various artists. */
+internal fun artistName(raw: String?): String =
+    raw?.takeIf { LibraryArtistImages.isRequestableArtist(it) }.orEmpty()
+
+/** The library artist name of an [ItemKind.ARTIST] item, or empty for unknown / Various artists. */
+internal fun artistName(item: SongSelectItem): String = artistName(item.selection?.lastOrNull())
+
+/** A tile for what an item groups; artists show their photo, and search sources their icon. */
 @Composable
-private fun Leading(kind: ItemKind, item: SongSelectItem) {
+private fun Leading(kind: ItemKind, item: SongSelectItem, ahead: List<String> = emptyList()) {
+    if (kind == ItemKind.ARTIST) {
+        ArtistTile(artistName(item), ahead)
+        return
+    }
     // Key on item.icon too because search provider icons can arrive after item creation.
     val icon = remember(item, item.icon) { item.icon?.asImageBitmap() }
     val drawable = when (kind) {
@@ -376,12 +401,60 @@ private fun Leading(kind: ItemKind, item: SongSelectItem) {
     BrowseTile(drawable, playable = kind == ItemKind.SONG, image = icon)
 }
 
+/** A circular tile for [artist], showing their photo full-bleed or falling back to [R.drawable.ic_person]. */
+@Composable
+internal fun ArtistTile(artist: String, ahead: List<String> = emptyList()) {
+    val artistImages = LocalArtistImages.current
+    val connectionId by artistImages.connectionId.collectAsState()
+    val photo by produceState(artistImages.cached(artist), artistImages, artist, connectionId) {
+        value = artistImages.cached(artist)
+        if (artist.isNotEmpty()) artistImages.image(artist, ahead).collect { value = it }
+    }
+    BrowseTile(
+        R.drawable.ic_person,
+        playable = false,
+        image = photo,
+        fillImage = true,
+        imageTag = "artistImage",
+    )
+}
+
+/** Circular photo of [artist] for an opened artist header, shown only when an image is available. */
+@Composable
+internal fun ArtistHeaderImage(artist: String, modifier: Modifier = Modifier) {
+    val artistImages = LocalArtistImages.current
+    val connectionId by artistImages.connectionId.collectAsState()
+    val photo by produceState(artistImages.cached(artist), artistImages, artist, connectionId) {
+        value = artistImages.cached(artist)
+        if (artist.isNotEmpty()) artistImages.image(artist).collect { value = it }
+    }
+    photo?.let {
+        Image(
+            it,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .padding(start = 4.dp, end = 8.dp)
+                .size(48.dp)
+                .clip(CircleShape)
+                .testTag("artistHeaderImage"),
+        )
+    }
+}
+
 /**
  * A row's tile: a rounded square for something that plays (a song), a circle for what groups
- * others. It shows [image], if there is one, or else [icon].
+ * others. It shows [image], if there is one, or else [icon]. With [fillImage], [image] fills the
+ * tile full-bleed with [ContentScale.Crop]; otherwise it stays at 24dp (for search provider icons).
  */
 @Composable
-internal fun BrowseTile(@DrawableRes icon: Int, playable: Boolean, image: ImageBitmap? = null) {
+internal fun BrowseTile(
+    @DrawableRes icon: Int,
+    playable: Boolean,
+    image: ImageBitmap? = null,
+    fillImage: Boolean = false,
+    imageTag: String? = null,
+) {
     val shape = if (playable) RoundedCornerShape(8.dp) else CircleShape
     val size = if (playable) 48.dp else 40.dp
     val background = if (playable) {
@@ -391,7 +464,14 @@ internal fun BrowseTile(@DrawableRes icon: Int, playable: Boolean, image: ImageB
     }
     Box(Modifier.size(size).clip(shape).background(background), contentAlignment = Alignment.Center) {
         if (image != null) {
-            Image(image, contentDescription = null, modifier = Modifier.size(24.dp))
+            val imageModifier = (if (fillImage) Modifier.fillMaxSize() else Modifier.size(24.dp))
+                .let { if (imageTag != null) it.testTag(imageTag) else it }
+            Image(
+                image,
+                contentDescription = null,
+                contentScale = if (fillImage) ContentScale.Crop else ContentScale.Fit,
+                modifier = imageModifier,
+            )
         } else {
             Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }

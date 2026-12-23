@@ -52,7 +52,11 @@ val LocalAlbumCovers = staticCompositionLocalOf { AlbumCovers { _, _ -> null } }
 internal fun LibraryLists(content: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
     val covers = remember { PhoneAlbumCovers(context, RemoteRepository.covers) }
-    CompositionLocalProvider(LocalAlbumCovers provides covers) { MarkPlayingSong(content) }
+    val artistImages = remember { PhoneArtistImages(RemoteRepository.artistImages) }
+    CompositionLocalProvider(
+        LocalAlbumCovers provides covers,
+        LocalArtistImages provides artistImages,
+    ) { MarkPlayingSong(content) }
 }
 
 /**

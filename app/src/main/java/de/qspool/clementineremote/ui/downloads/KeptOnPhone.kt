@@ -44,6 +44,7 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Sync
 import de.qspool.clementineremote.backend.sync.KeptRule
 import de.qspool.clementineremote.backend.sync.RefreshPolicy
 import de.qspool.clementineremote.backend.sync.RuleResult
+import de.qspool.clementineremote.ui.browse.ArtistTile
 import de.qspool.clementineremote.utils.Utilities
 import kotlinx.coroutines.delay
 
@@ -110,11 +111,15 @@ private fun KeptRow(
             )
         },
         leadingContent = {
-            Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(kindIcon(kept.rule.kind)), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            if (kept.rule.kind == SyncSourceKind.SYNC_SOURCE_KIND_ARTIST) {
+                ArtistTile(kept.rule.title)
+            } else {
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(kindIcon(kept.rule.kind)), contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                }
             }
         },
         trailingContent = {

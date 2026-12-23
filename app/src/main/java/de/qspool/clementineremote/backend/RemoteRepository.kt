@@ -5,6 +5,7 @@ import androidx.annotation.VisibleForTesting
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.BuildConfig
 import de.qspool.clementineremote.backend.ClementinePlayerConnection.ConnectionStatus
+import de.qspool.clementineremote.backend.covers.LibraryArtistImages
 import de.qspool.clementineremote.backend.covers.LibraryCovers
 import de.qspool.clementineremote.backend.listener.PlayerConnectionListener
 import de.qspool.clementineremote.backend.pb.ClementineMessage
@@ -265,6 +266,9 @@ object RemoteRepository {
     /** The covers of the albums in Clementine's library. */
     val covers = LibraryCovers(folder = { File(App.getApp().cacheDir, "covers") }, send = ::send)
 
+    /** The photos of the artists in Clementine's library. */
+    val artistImages = LibraryArtistImages(folder = { File(App.getApp().cacheDir, "artist_images") }, send = ::send)
+
     /** Whether Clementine plays on this phone (remote streaming). */
     @JvmStatic
     fun isPlayingHere(): Boolean = _outputs.value.active?.isThisPhone == true
@@ -278,6 +282,7 @@ object RemoteRepository {
         _browsing.value = Browsing(connection = _browsing.value.connection)
         _canEnqueueNext.value = false
         _encryption.value = null
+        artistImages.disconnect()
     }
 
     /** Follows a new connection: its status, and the messages that change what's playing. */
@@ -324,6 +329,7 @@ object RemoteRepository {
             return
         }
         covers.handle(message.message)
+        artistImages.handle(message.message)
         when (message.messageType) {
             MsgType.INFO -> {
                 val supported = ServerFeature.SERVER_FEATURE_RENDERING in

@@ -55,8 +55,14 @@ internal class CoverCache(private val folder: () -> File, private val limit: Lon
         trim()
     }
 
+    fun contains(songUrl: String, serverId: String): Boolean = file(songUrl, serverId).exists()
+
     fun remove(songUrl: String, serverId: String) {
-        file(songUrl, serverId).delete()
+        val file = file(songUrl, serverId)
+        val length = file.length()
+        if (file.delete()) {
+            size = size?.let { (it - length).coerceAtLeast(0) }
+        }
     }
 
     private fun file(songUrl: String, serverId: String): File {

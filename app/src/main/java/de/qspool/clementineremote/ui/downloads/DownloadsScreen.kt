@@ -56,10 +56,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.qspool.clementineremote.BuildConfig
 import de.qspool.clementineremote.R
+import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.DownloadItem
 import de.qspool.clementineremote.backend.sync.KeptRule
 import de.qspool.clementineremote.ui.browse.LocalAlbumCovers
+import de.qspool.clementineremote.ui.browse.LocalArtistImages
 import de.qspool.clementineremote.ui.browse.PhoneAlbumCovers
+import de.qspool.clementineremote.ui.browse.PhoneArtistImages
 import de.qspool.clementineremote.ui.settings.ClementineSettings
 import de.qspool.clementineremote.ui.shell.isTablet
 import de.qspool.clementineremote.utils.Utilities
@@ -88,9 +91,13 @@ fun DownloadsScreen(viewModel: DownloadsViewModel) {
             Toast.makeText(context, R.string.download_noti_network_not_allowed, Toast.LENGTH_LONG).show()
         }
     }
+    val artistImages = remember { PhoneArtistImages(RemoteRepository.artistImages) }
     browsing.lastOrNull()?.let { page ->
         BackHandler(onBack = viewModel::browseBack)
-        CompositionLocalProvider(LocalAlbumCovers provides remember { PhoneAlbumCovers(context.applicationContext) }) {
+        CompositionLocalProvider(
+            LocalAlbumCovers provides remember { PhoneAlbumCovers(context.applicationContext) },
+            LocalArtistImages provides artistImages,
+        ) {
             PhoneBrowseContent(
                 page,
                 state.onPhone,
@@ -119,41 +126,43 @@ fun DownloadsScreen(viewModel: DownloadsViewModel) {
     }
     // Each time the screen shows: the library may have synced since.
     LaunchedEffect(viewModel) { viewModel.loadSuggestions() }
-    DownloadsContent(
-        state,
-        suggestions = suggestions,
-        onDownloadAlbum = viewModel::download,
-        onDownloadPlaylist = viewModel::download,
-        onCancel = { download ->
-            if (viewModel.cancel(download.id)) {
-                Toast.makeText(context, R.string.download_noti_canceled, Toast.LENGTH_SHORT).show()
-            }
-        },
-        onPlay = { songs, index ->
-            if (BuildConfig.TESTING_FEATURES) {
-                viewModel.play(songs, index)
-            } else {
-                // Until playing on this phone is released, another app plays them.
-                val intent = Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(songs[index].uri, "audio/*")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (intent.resolveActivity(context.packageManager) != null) {
-                    context.startActivity(intent)
-                } else {
-                    Toast.makeText(context, R.string.app_not_available, Toast.LENGTH_LONG).show()
+    CompositionLocalProvider(LocalArtistImages provides artistImages) {
+        DownloadsContent(
+            state,
+            suggestions = suggestions,
+            onDownloadAlbum = viewModel::download,
+            onDownloadPlaylist = viewModel::download,
+            onCancel = { download ->
+                if (viewModel.cancel(download.id)) {
+                    Toast.makeText(context, R.string.download_noti_canceled, Toast.LENGTH_SHORT).show()
                 }
-            }
-        },
-        onChangeSettings = { context.startActivity(Intent(context, ClementineSettings::class.java)) },
-        kept = Kept(keptRules, syncStatus.running, syncFrom.available),
-        onThisPhone = syncFrom.supported || keptRules.isNotEmpty(),
-        onSyncNow = viewModel::syncNow,
-        onRemoveKept = viewModel::remove,
-        onOpenKept = viewModel::open,
-        playing = playing,
-        // Browsed by artist where the app plays them, with testing features.
-        onBrowse = if (BuildConfig.TESTING_FEATURES) viewModel::browse else null,
-    )
+            },
+            onPlay = { songs, index ->
+                if (BuildConfig.TESTING_FEATURES) {
+                    viewModel.play(songs, index)
+                } else {
+                    // Until playing on this phone is released, another app plays them.
+                    val intent = Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(songs[index].uri, "audio/*")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    if (intent.resolveActivity(context.packageManager) != null) {
+                        context.startActivity(intent)
+                    } else {
+                        Toast.makeText(context, R.string.app_not_available, Toast.LENGTH_LONG).show()
+                    }
+                }
+            },
+            onChangeSettings = { context.startActivity(Intent(context, ClementineSettings::class.java)) },
+            kept = Kept(keptRules, syncStatus.running, syncFrom.available),
+            onThisPhone = syncFrom.supported || keptRules.isNotEmpty(),
+            onSyncNow = viewModel::syncNow,
+            onRemoveKept = viewModel::remove,
+            onOpenKept = viewModel::open,
+            playing = playing,
+            // Browsed by artist where the app plays them, with testing features.
+            onBrowse = if (BuildConfig.TESTING_FEATURES) viewModel::browse else null,
+        )
+    }
 }
 
 @Composable

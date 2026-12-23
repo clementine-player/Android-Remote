@@ -11,11 +11,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -50,10 +54,13 @@ import de.qspool.clementineremote.backend.sync.RefreshPolicy
 import de.qspool.clementineremote.backend.sync.SyncRule
 import de.qspool.clementineremote.backend.sync.SyncSources
 import de.qspool.clementineremote.ui.browse.AlbumCovers
+import de.qspool.clementineremote.ui.browse.ArtistImages
 import de.qspool.clementineremote.ui.browse.BrowseLevel
 import de.qspool.clementineremote.ui.browse.BrowseSection
+import de.qspool.clementineremote.ui.browse.BrowseTile
 import de.qspool.clementineremote.ui.browse.ItemKind
 import de.qspool.clementineremote.ui.browse.LocalAlbumCovers
+import de.qspool.clementineremote.ui.browse.LocalArtistImages
 import de.qspool.clementineremote.ui.search.GROUP_ARTIST
 import de.qspool.clementineremote.ui.search.SearchCandidate
 import de.qspool.clementineremote.ui.search.SearchItem
@@ -773,6 +780,135 @@ class LibraryScreenTest {
         compose.onNode(hasTestTag("sectionCover") and hasAnySibling(hasText("Album 0"))).assertDoesNotExist()
         // The next few are asked for before they're scrolled to.
         assertEquals(listOf("file:///1.ogg", "file:///2.ogg", "file:///3.ogg"), asked["file:///0.ogg"])
+    }
+
+    @Test
+    fun artistRowsShowFullBleedCircularPhotosAndBackgroundFillTracksList() {
+        val various = item("Various artists", 0).apply { selection = arrayOf(DynamicSongQuery.VARIOUS_ARTISTS) }
+        val artists = listOf(various) + (0..12).map { item("Artist $it", 0) }
+        val photo = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val asked = mutableMapOf<String, List<String>>()
+        val backgroundHistory = mutableListOf<List<String>>()
+        val artistImages = object : ArtistImages {
+            override fun image(artist: String, ahead: List<String>): Flow<ImageBitmap?> {
+                asked[artist] = ahead
+                return if (artist == "Artist 0") flowOf(photo) else emptyFlow()
+            }
+
+            override fun setBackgroundArtists(artists: List<String>) {
+                backgroundHistory += artists
+            }
+        }
+        var level by mutableStateOf(BrowseLevel(null, ItemKind.ARTIST, artists))
+        compose.setContent {
+            CompositionLocalProvider(LocalArtistImages provides artistImages) {
+                ClementineTheme(dynamicColor = false) {
+                    LibraryContent(
+                        LibraryState(LibraryStatus.Ready, listOf(level)),
+                        onOpen = {}, onBack = {}, onSyncLibrary = {}, onAdd = { _, _ -> }, onDownload = {},
+                    )
+                }
+            }
+        }
+
+        // Artist 0 shows a full-bleed 40dp circular photo; Artist 1 and Various artists fall back to ic_person.
+        val artist0Image = compose.onNode(
+            hasTestTag("artistImage") and hasAnyAncestor(hasClickAction() and hasAnyDescendant(hasText("Artist 0"))),
+            useUnmergedTree = true,
+        )
+        artist0Image.assertIsDisplayed()
+        artist0Image.assertWidthIsEqualTo(40.dp)
+        artist0Image.assertHeightIsEqualTo(40.dp)
+        compose.onNode(
+            hasTestTag("artistImage") and hasAnyAncestor(hasClickAction() and hasAnyDescendant(hasText("Artist 1"))),
+            useUnmergedTree = true,
+        ).assertDoesNotExist()
+        compose.onNode(
+            hasTestTag("artistImage") and hasAnyAncestor(hasClickAction() and hasAnyDescendant(hasText("Various artists"))),
+            useUnmergedTree = true,
+        ).assertDoesNotExist()
+
+        // Various artists is skipped from requests and background fill; lookahead asks for the next 10 artists.
+        assertFalse(DynamicSongQuery.VARIOUS_ARTISTS in asked)
+        assertEquals((1..10).map { "Artist $it" }, asked["Artist 0"])
+        assertEquals(listOf((0..12).map { "Artist $it" }), backgroundHistory)
+
+        // Opening an artist clears background fill and shows the artist's photo in the header.
+        level = BrowseLevel(
+            item("Artist 0", 0),
+            ItemKind.SONG,
+            listOf(item("Song 1", 2)),
+            openedKind = ItemKind.ARTIST,
+        )
+        compose.waitForIdle()
+        compose.onNodeWithTag("artistHeaderImage").assertIsDisplayed()
+        assertEquals(emptyList<String>(), backgroundHistory.last())
+    }
+
+    @Test
+    fun searchProviderIconStays24DpWhileArtistPhotoFillsTile() {
+        val image = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).asImageBitmap()
+        compose.setContent {
+            ClementineTheme(dynamicColor = false) {
+                androidx.compose.foundation.layout.Column {
+                    BrowseTile(R.drawable.ic_music_note, playable = false, image = image, imageTag = "providerIcon")
+                    BrowseTile(R.drawable.ic_person, playable = false, image = image, fillImage = true, imageTag = "artistPhoto")
+                }
+            }
+        }
+        compose.onNodeWithTag("providerIcon").assertWidthIsEqualTo(24.dp)
+        compose.onNodeWithTag("providerIcon").assertHeightIsEqualTo(24.dp)
+        compose.onNodeWithTag("artistPhoto").assertWidthIsEqualTo(40.dp)
+        compose.onNodeWithTag("artistPhoto").assertHeightIsEqualTo(40.dp)
+    }
+
+    @Test
+    fun visibleArtistTilesRevalidateOnReconnectAndClearOnOlderServer() {
+        val photo = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val connectionId = MutableStateFlow(1)
+        var currentPhoto: ImageBitmap? = photo
+        var imageCalls = 0
+        val artistImages = object : ArtistImages {
+            override val connectionId: StateFlow<Int> = connectionId
+
+            override fun cached(artist: String): ImageBitmap? = currentPhoto
+
+            override fun image(artist: String, ahead: List<String>): Flow<ImageBitmap?> {
+                imageCalls++
+                return currentPhoto?.let { flowOf(it) } ?: emptyFlow()
+            }
+        }
+        val level = BrowseLevel(null, ItemKind.ARTIST, listOf(item("Artist 0", 0)))
+        compose.setContent {
+            CompositionLocalProvider(LocalArtistImages provides artistImages) {
+                ClementineTheme(dynamicColor = false) {
+                    LibraryContent(
+                        LibraryState(LibraryStatus.Ready, listOf(level)),
+                        onOpen = {}, onBack = {}, onSyncLibrary = {}, onAdd = { _, _ -> }, onDownload = {},
+                    )
+                }
+            }
+        }
+
+        val tile = compose.onNode(
+            hasTestTag("artistImage") and hasAnyAncestor(hasClickAction() and hasAnyDescendant(hasText("Artist 0"))),
+            useUnmergedTree = true,
+        )
+        tile.assertIsDisplayed()
+        assertEquals(1, imageCalls)
+
+        // Reconnecting to the same server bumps connectionId and re-triggers collection for revalidation.
+        connectionId.value = 2
+        compose.waitForIdle()
+        tile.assertIsDisplayed()
+        assertEquals(2, imageCalls)
+
+        // Switching to an older Clementine without artist images clears the tile back to ic_person.
+        currentPhoto = null
+        connectionId.value = 3
+        compose.waitForIdle()
+        tile.assertDoesNotExist()
+        assertEquals(3, imageCalls)
     }
 
     @Test

@@ -39,12 +39,15 @@ import androidx.compose.ui.unit.dp
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.AddAction
 import de.qspool.clementineremote.backend.database.SongSelectItem
+import de.qspool.clementineremote.ui.browse.ARTIST_AHEAD
+import de.qspool.clementineremote.ui.browse.ArtistHeaderImage
 import de.qspool.clementineremote.ui.browse.BrowseItems
 import de.qspool.clementineremote.ui.browse.BrowseLevel
 import de.qspool.clementineremote.ui.browse.BrowseRow
 import de.qspool.clementineremote.ui.browse.BrowseSelectionBar
 import de.qspool.clementineremote.ui.browse.ItemKind
 import de.qspool.clementineremote.ui.browse.OpenedActions
+import de.qspool.clementineremote.ui.browse.artistName
 import de.qspool.clementineremote.ui.browse.toggle
 
 /** A section of search results. */
@@ -185,15 +188,23 @@ private fun Sections(
             }
             val first = shown.take(SHOWN)
             val keys = uniqueKeys(section, first)
-            itemsIndexed(first, key = { index, _ -> keys[index] }) { _, result ->
+            itemsIndexed(first, key = { index, _ -> keys[index] }) { index, result ->
                 // Re-resolve when providerIcon arrives so station tiles update from placeholders.
                 val providerIcon = if (section == SearchSection.STATIONS) icon(result.source) else null
                 val item = remember(result, providerIcon) { result.toSongSelectItem(resources, section, icon) }
+                val ahead = if (section == SearchSection.ARTISTS) {
+                    first.subList(index + 1, minOf(index + 1 + ARTIST_AHEAD, first.size))
+                        .map { artistName(it.name) }
+                        .filter { it.isNotEmpty() }
+                } else {
+                    emptyList()
+                }
                 BrowseRow(
                     section.kind, item,
                     onClick = { onOpen(item) },
                     onAdd = { onAdd(listOf(item), it) },
                     canPlayNext = canPlayNext,
+                    ahead = ahead,
                 )
             }
         }
@@ -274,6 +285,9 @@ private fun Page(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, end = 16.dp)) {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("${tag}Back")) {
                         Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.library_back))
+                    }
+                    if (opened != null && level.openedKind == ItemKind.ARTIST) {
+                        ArtistHeaderImage(artistName(opened))
                     }
                     Column(Modifier.weight(1f).padding(start = 4.dp, top = 8.dp, bottom = 8.dp)) {
                         Text(
