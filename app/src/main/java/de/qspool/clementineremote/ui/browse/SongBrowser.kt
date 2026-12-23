@@ -17,6 +17,8 @@ data class BrowseLevel(
      * order. Together they hold every item.
      */
     val sections: List<BrowseSection> = emptyList(),
+    /** What kind of item [opened] is, such as [ItemKind.ARTIST]; null at the top. */
+    val openedKind: ItemKind? = null,
 )
 
 /** Some of a level's items under what groups them, such as an artist's songs on one album. */
@@ -46,7 +48,12 @@ class SongBrowser(private val newQuery: () -> DynamicSongQuery) {
             }
             query.level = depth
             query.selection = opened?.selection ?: emptyArray()
-            BrowseLevel(opened, kind(query, depth), query.selectData())
+            BrowseLevel(
+                opened,
+                kind(query, depth),
+                query.selectData(),
+                openedKind = opened?.let { kind(query, it.level) },
+            )
         }
     }
 
@@ -83,7 +90,7 @@ class SongBrowser(private val newQuery: () -> DynamicSongQuery) {
             sections += BrowseSection(group, kind, items.size until items.size + own.size)
             items += own
         }
-        return BrowseLevel(artist, ItemKind.SONG, items, sections)
+        return BrowseLevel(artist, ItemKind.SONG, items, sections, openedKind = ItemKind.ARTIST)
     }
 
     /** What the headers over [song] don't say already: another artist, or its album, under a year. */

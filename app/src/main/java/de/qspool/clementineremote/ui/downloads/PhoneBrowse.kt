@@ -1,6 +1,5 @@
 package de.qspool.clementineremote.ui.downloads
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -42,7 +40,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.qspool.clementineremote.R
+import de.qspool.clementineremote.ui.browse.ARTIST_AHEAD
 import de.qspool.clementineremote.ui.browse.AlbumSongRow
+import de.qspool.clementineremote.ui.browse.ArtistHeaderImage
+import de.qspool.clementineremote.ui.browse.ArtistTile
 import de.qspool.clementineremote.ui.browse.BrowseSectionHeader
 import de.qspool.clementineremote.ui.browse.BrowseTile
 import de.qspool.clementineremote.ui.browse.SectionMenuButton
@@ -96,9 +97,11 @@ internal fun LazyListScope.phoneArtists(
         item { Heading(R.string.downloads_on_phone) }
     }
     val albums = albums(songs)
-    items(artists(songs), key = { "artist/$it" }) { artist ->
+    val artistNames = artists(songs)
+    itemsIndexed(artistNames, key = { _, artist -> "artist/$artist" }) { index, artist ->
         val count = itemCount(artist, songs, albums)
-        OpenRow(artist, pluralStringResource(R.plurals.number_items, count, count), R.drawable.ic_person) {
+        val ahead = artistNames.subList(index + 1, minOf(index + 1 + ARTIST_AHEAD, artistNames.size))
+        OpenRow(artist, ahead, pluralStringResource(R.plurals.number_items, count, count)) {
             onOpen(BrowsePage.Artist(artist))
         }
     }
@@ -169,6 +172,7 @@ private fun Opened(
             IconButton(onClick = onBack, modifier = Modifier.testTag("phoneBrowseBack")) {
                 Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.library_back))
             }
+            ArtistHeaderImage(title)
             Column(Modifier.weight(1f).padding(start = 4.dp, top = 8.dp, bottom = 8.dp)) {
                 Text(
                     title,
@@ -227,11 +231,11 @@ private fun PlayMenu(onPlay: () -> Unit, onShuffle: () -> Unit) {
 
 /** An artist to open, as the library shows them. */
 @Composable
-private fun OpenRow(title: String, details: String, @DrawableRes icon: Int, onClick: () -> Unit) {
+private fun OpenRow(title: String, ahead: List<String>, details: String, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(details, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        leadingContent = { BrowseTile(icon, playable = false) },
+        leadingContent = { ArtistTile(title, ahead) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = onClick).testTag("phoneBrowseRow"),
     )

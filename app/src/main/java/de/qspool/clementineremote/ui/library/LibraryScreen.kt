@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,13 +65,16 @@ import de.qspool.clementineremote.backend.database.SongSelectItem
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SmartPlaylist
 import de.qspool.clementineremote.backend.sync.RefreshPolicy
 import de.qspool.clementineremote.ui.browse.AddMenu
+import de.qspool.clementineremote.ui.browse.ArtistHeaderImage
 import de.qspool.clementineremote.ui.browse.BrowseItems
 import de.qspool.clementineremote.ui.browse.BrowseLevel
 import de.qspool.clementineremote.ui.browse.BrowseSelectionBar
 import de.qspool.clementineremote.ui.browse.BrowseTile
 import de.qspool.clementineremote.ui.browse.ItemKind
 import de.qspool.clementineremote.ui.browse.LibraryLists
+import de.qspool.clementineremote.ui.browse.LocalArtistImages
 import de.qspool.clementineremote.ui.browse.OpenedActions
+import de.qspool.clementineremote.ui.browse.artistName
 import de.qspool.clementineremote.ui.browse.rememberLevelListState
 import de.qspool.clementineremote.ui.browse.toggle
 import de.qspool.clementineremote.ui.downloads.KeepSheet
@@ -205,6 +209,20 @@ internal fun LibraryContent(
         if (selection.isNotEmpty() && selected.isEmpty()) {
             selection = emptySet()
         }
+    }
+    val artistImages = LocalArtistImages.current
+    val libraryArtists = remember(search, shown) {
+        if (search == null && shown != null && shown.kind == ItemKind.ARTIST) {
+            shown.items.map(::artistName).filter { it.isNotEmpty() }
+        } else {
+            emptyList()
+        }
+    }
+    LaunchedEffect(artistImages, libraryArtists) {
+        artistImages.setBackgroundArtists(libraryArtists)
+    }
+    DisposableEffect(artistImages) {
+        onDispose { artistImages.setBackgroundArtists(emptyList()) }
     }
 
     Column(modifier.fillMaxSize()) {
@@ -433,6 +451,9 @@ private fun Opened(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, end = 16.dp)) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("libraryBack")) {
                 Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.library_back))
+            }
+            if (shown.openedKind == ItemKind.ARTIST) {
+                ArtistHeaderImage(artistName(opened))
             }
             Column(Modifier.weight(1f).padding(start = 4.dp, top = 8.dp, bottom = 8.dp)) {
                 Text(

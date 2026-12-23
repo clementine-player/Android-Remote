@@ -1,9 +1,18 @@
 package de.qspool.clementineremote.ui.downloads
 
+import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -12,7 +21,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
+import de.qspool.clementineremote.ui.browse.ArtistImages
+import de.qspool.clementineremote.ui.browse.LocalArtistImages
 import de.qspool.clementineremote.ui.theme.ClementineTheme
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -102,5 +117,69 @@ class PhoneBrowseTest {
                 "shuffle First, Second",
             ),
             done)
+    }
+
+    @Test
+    fun showsArtistImagesInDownloadsArtistsListAndHeader() {
+        val songs = listOf(
+            song("Waltz", "Chopin", "Waltzes", 1),
+            song("Gymnopédie", "Satie", "Gymnopédies", 1),
+        )
+        val photo = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val artistImages = object : ArtistImages {
+            override fun image(artist: String, ahead: List<String>): Flow<ImageBitmap?> =
+                if (artist == "Chopin") flowOf(photo) else emptyFlow()
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalArtistImages provides artistImages) {
+                ClementineTheme(dynamicColor = false) {
+                    DownloadsContent(
+                        DownloadsState(loaded = true, onPhone = songs),
+                        onCancel = {},
+                        onPlay = { _, _ -> },
+                        onChangeSettings = {},
+                        onBrowse = {},
+                    )
+                }
+            }
+        }
+
+        val chopinImage = compose.onNode(
+            hasTestTag("artistImage") and hasAnyAncestor(hasClickAction() and hasAnyDescendant(hasText("Chopin"))),
+            useUnmergedTree = true,
+        )
+        chopinImage.assertIsDisplayed()
+        chopinImage.assertWidthIsEqualTo(40.dp)
+        chopinImage.assertHeightIsEqualTo(40.dp)
+        compose.onNode(
+            hasTestTag("artistImage") and hasAnyAncestor(hasClickAction() and hasAnyDescendant(hasText("Satie"))),
+            useUnmergedTree = true,
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun showsArtistImageInPhoneBrowseHeader() {
+        val songs = listOf(song("Waltz", "Chopin", "Waltzes", 1))
+        val photo = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val artistImages = object : ArtistImages {
+            override fun image(artist: String, ahead: List<String>): Flow<ImageBitmap?> =
+                if (artist == "Chopin") flowOf(photo) else emptyFlow()
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalArtistImages provides artistImages) {
+                ClementineTheme(dynamicColor = false) {
+                    PhoneBrowseContent(
+                        BrowsePage.Artist("Chopin"),
+                        songs,
+                        playing = null,
+                        onBack = {},
+                        onPlay = { _, _ -> },
+                        onShuffle = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithTag("artistHeaderImage").assertIsDisplayed()
     }
 }

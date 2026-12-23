@@ -2,10 +2,23 @@ package de.qspool.clementineremote.ui.search
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.graphics.Bitmap
 import android.os.Looper
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -13,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.backend.Clementine
@@ -27,9 +41,14 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgT
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestInsertUrls
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseGlobalSearchStatus
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SongMetadata
+import de.qspool.clementineremote.ui.browse.ArtistImages
 import de.qspool.clementineremote.ui.browse.ItemKind
+import de.qspool.clementineremote.ui.browse.LocalArtistImages
 import de.qspool.clementineremote.ui.theme.ClementineTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -263,6 +282,50 @@ class SearchScreenTest {
             }
         }
         compose.onNodeWithTag("searchNoResults").assertIsDisplayed()
+    }
+
+    @Test
+    fun showsArtistPhotosInSearchResultsAndOpenedArtistHeader() {
+        val photo = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val artistImages = object : ArtistImages {
+            override fun image(artist: String, ahead: List<String>): Flow<ImageBitmap?> =
+                if (artist == "Erik Satie") flowOf(photo) else emptyFlow()
+        }
+        val search = viewModel(mutableListOf())
+        search.search("Erik Satie")
+        search.update(7, finished = true)
+        idle()
+
+        compose.setContent {
+            val state by search.state.collectAsState()
+            CompositionLocalProvider(LocalArtistImages provides artistImages) {
+                ClementineTheme(dynamicColor = false) {
+                    SearchContent(
+                        state,
+                        onSearch = search::search,
+                        onOpen = search::open,
+                        onSeeAll = search::seeAll,
+                        onBack = { search.back() },
+                        onAdd = search::addToPlaylist,
+                    )
+                }
+            }
+        }
+
+        // Artist appears as top result with a full-bleed 40dp circular photo.
+        val artistImg = compose.onNode(
+            hasTestTag("artistImage") and hasAnyAncestor(hasClickAction() and hasAnyDescendant(hasText("Artist"))),
+            useUnmergedTree = true,
+        )
+        artistImg.assertIsDisplayed()
+        artistImg.assertWidthIsEqualTo(40.dp)
+        artistImg.assertHeightIsEqualTo(40.dp)
+
+        // Opening the artist shows the artist's circular photo in the page header.
+        compose.onNode(hasText("Erik Satie") and hasText("Artist")).performClick()
+        idle()
+        compose.waitForIdle()
+        compose.onNodeWithTag("artistHeaderImage").assertIsDisplayed()
     }
 
     @Test
