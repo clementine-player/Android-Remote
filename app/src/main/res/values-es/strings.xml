@@ -138,7 +138,6 @@
     <!-- A folder at the top of the library holding Clementine's smart playlists, such as Newest
          tracks, as Clementine's own library shows them. -->
     <string name="library_smart_playlists">Listas inteligentes</string>
-    <string name="library_sync_action">Sincronizar fonoteca</string>
     <string name="library_add_to_playlist">Añadir a lista</string>
     <string name="library_add_to_queue">Añadir a cola</string>
     <string name="library_open_in_new_playlist">Abrir en lista nueva</string>

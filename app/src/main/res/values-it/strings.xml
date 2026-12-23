@@ -127,11 +127,9 @@
     <string name="download_noti_transcoding_subtitle">Attendi</string>
     <string name="library_syncing">Sincronizzazione della raccolta da Clementine</string>
     <string name="library_optimize">Ottimizzazione del database</string>
-    <string name="library_empty">La raccolta non è ancora presente su questo telefono. Trascina verso il basso per sincronizzarla da Clementine.</string>
     <string name="library_no_search_results">Nessun brano corrisponde ai tuoi criteri di ricerca!</string>
     <string name="library_sync_error">Impossibile sincronizzare la raccolta</string>
     <string name="library_title">Raccolta</string>
-    <string name="library_sync_action">Sincronizza la raccolta</string>
     <string name="library_add_to_playlist">Aggiungi alla scaletta</string>
     <string name="library_add_to_queue">Aggiungi alla coda</string>
     <string name="library_open_in_new_playlist">Apri in una nuova scaletta</string>

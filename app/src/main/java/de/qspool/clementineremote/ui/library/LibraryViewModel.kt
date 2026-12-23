@@ -67,6 +67,9 @@ sealed interface LibraryStatus {
     /** Not on this phone yet. */
     data object Missing : LibraryStatus
 
+    /** Not on this phone, because syncing it failed, for [reason]. */
+    data class Failed(val reason: DownloaderResult) : LibraryStatus
+
     /**
      * Syncing from Clementine: bytes so far of the total, when known. The library already on
      * the phone, if any, can be browsed meanwhile.
@@ -95,7 +98,7 @@ data class LibraryState(
  * The library Clementine sends, browsed level by level as its grouping setting says (artist,
  * album, song by default). Searching it shows what matched in sections, as the Search screen
  * shows Clementine's results. The database is queried off the main thread. The library itself is
- * synced from Clementine when connected, and again on request.
+ * synced from Clementine when its screen opens, and again on request.
  */
 class LibraryViewModel(
     private val send: (ClementineMessage) -> Unit = RemoteRepository::send,
@@ -176,7 +179,7 @@ class LibraryViewModel(
         /** Some songs were added to the playlist. */
         data class Added(val count: Int) : Message
 
-        /** The library couldn't be synced, for [reason]. */
+        /** The library couldn't be synced again, for [reason]; the one on the phone is still there. */
         data class SyncFailed(val reason: DownloaderResult) : Message
 
         /** [title] will be kept on this phone. */
@@ -187,6 +190,9 @@ class LibraryViewModel(
     }
 
     private var syncing = false
+
+    /** Whether the library was synced, or that was tried, without being asked. */
+    private var updated = false
 
     private var downloader: ClementineLibraryDownloader? = null
 
@@ -204,10 +210,7 @@ class LibraryViewModel(
             downloader = null
             val succeeded = result.result == DownloaderResult.DownloadResult.SUCCESSFUL
             // A failed sync leaves the library that was on the phone, if there was one.
-            refresh()
-            if (!succeeded) {
-                _messages.trySend(Message.SyncFailed(result))
-            }
+            refresh(failure = result.takeUnless { succeeded })
         }
     }
 
@@ -242,9 +245,21 @@ class LibraryViewModel(
             .launchIn(viewModelScope)
         App.getPreferences().registerOnSharedPreferenceChangeListener(settingsListener)
         reload()
-        // The library is cheap to fetch, so it's kept up to date without being asked.
-        if (connected()) {
-            sync()
+    }
+
+    /**
+     * The library's screen opened: syncs the library if it isn't on the phone, or hasn't been
+     * synced since the app connected, so it's there and up to date without being asked.
+     */
+    fun onShown() {
+        if (!connected()) {
+            return
+        }
+        viewModelScope.launch {
+            if (!updated || !withContext(io) { libraryExists() }) {
+                updated = true
+                sync()
+            }
         }
     }
 
@@ -269,7 +284,7 @@ class LibraryViewModel(
                     status = when {
                         // Still syncing: its progress stays shown.
                         syncing -> it.status
-                        top == null -> LibraryStatus.Missing
+                        top == null -> it.status as? LibraryStatus.Failed ?: LibraryStatus.Missing
                         else -> LibraryStatus.Ready
                     },
                     levels = listOfNotNull(top),
@@ -293,9 +308,10 @@ class LibraryViewModel(
 
     /**
      * Shows the library on the phone again, after a sync: the levels open stay open, re-read
-     * from the new library, or the top level shows if they're gone.
+     * from the new library, or the top level shows if they're gone. If the sync failed, for
+     * [failure], that's said in place of the library, or in a message if there's one on the phone.
      */
-    private fun refresh() {
+    private fun refresh(failure: DownloaderResult?) {
         viewModelScope.launch {
             while (true) {
                 val opened = _state.value.levels.map { it.opened }
@@ -318,7 +334,19 @@ class LibraryViewModel(
                     continue
                 }
                 _state.update {
-                    it.copy(status = if (levels.isEmpty()) LibraryStatus.Missing else LibraryStatus.Ready, levels = levels)
+                    it.copy(
+                        status = when {
+                            // Syncing again already.
+                            syncing -> it.status
+                            levels.isNotEmpty() -> LibraryStatus.Ready
+                            failure != null -> LibraryStatus.Failed(failure)
+                            else -> LibraryStatus.Missing
+                        },
+                        levels = levels,
+                    )
+                }
+                if (failure != null && levels.isNotEmpty()) {
+                    _messages.trySend(Message.SyncFailed(failure))
                 }
                 // What's searched for is searched for again, in the new library.
                 search(_state.value.filter, wait = false)

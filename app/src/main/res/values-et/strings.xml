@@ -155,14 +155,12 @@
 
     <string name="library_syncing">Sünkroonin muusikakogu Clementine\'ist</string>
     <string name="library_optimize">Optimeerin andmebaasi</string>
-    <string name="library_empty">See muusikakogu veel pole selles nutiseadmes. Clementine\'ist sünkroonimiseks viipa ülalt alla.</string>
     <string name="library_no_search_results">Ükski lugu ei vasta sinu otsingutingimustele!</string>
     <string name="library_sync_error">Muusikakogu sünkroonimine ei õnnestunud</string>
     <string name="library_title">Muusikakogu</string>
     <!-- A folder at the top of the library holding Clementine's smart playlists, such as Newest
          tracks, as Clementine's own library shows them. -->
     <string name="library_smart_playlists">Nutikad esitusloendid</string>
-    <string name="library_sync_action">Sünkrooni muusikakogu</string>
     <string name="library_add_to_playlist">Lisa esitusloendisse</string>
     <string name="library_add_to_queue">Lisa esitusjärjekorda</string>
     <string name="library_open_in_new_playlist">Ava uues esitusloendis</string>

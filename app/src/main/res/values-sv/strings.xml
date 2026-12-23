@@ -150,14 +150,12 @@
 
     <string name="library_syncing">Synkroniserar musikbiblioteket från Clementine</string>
     <string name="library_optimize">Optimerar databasen</string>
-    <string name="library_empty">Musikbiblioteket finns inte på den här telefonen än. Dra nedåt för att hämta det från Clementine.</string>
     <string name="library_no_search_results">Inga låtar matchar sökningen.</string>
     <string name="library_sync_error">Kunde inte synkronisera musikbiblioteket</string>
     <string name="library_title">Musikbibliotek</string>
     <!-- A folder at the top of the library holding Clementine's smart playlists, such as Newest
          tracks, as Clementine's own library shows them. -->
     <string name="library_smart_playlists">Smarta spellistor</string>
-    <string name="library_sync_action">Synkronisera musikbiblioteket</string>
     <string name="library_add_to_playlist">Lägg till i spellistan</string>
     <string name="library_add_to_queue">Lägg till i uppspelningskön</string>
     <string name="library_open_in_new_playlist">Öppna i en ny spellista</string>
