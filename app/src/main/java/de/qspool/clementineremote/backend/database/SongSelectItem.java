@@ -31,6 +31,12 @@ public class SongSelectItem {
 
     private String mListSubtitle = "";
 
+    private String mArtist = "";
+
+    private String mAlbum = "";
+
+    private int mTrack;
+
     private Bitmap mIcon;
 
     public int getLevel() {
@@ -73,6 +79,33 @@ public class SongSelectItem {
 
     public void setListSubtitle(String subtitle) {
         mListSubtitle = subtitle;
+    }
+
+    /** The song's artist; for a group, one of its songs'. */
+    public String getArtist() {
+        return mArtist;
+    }
+
+    public void setArtist(String artist) {
+        mArtist = artist;
+    }
+
+    /** The song's album; for a group, one of its songs'. */
+    public String getAlbum() {
+        return mAlbum;
+    }
+
+    public void setAlbum(String album) {
+        mAlbum = album;
+    }
+
+    /** For a song, its number on its album; 0 when unknown. */
+    public int getTrack() {
+        return mTrack;
+    }
+
+    public void setTrack(int track) {
+        mTrack = track;
     }
 
     public Bitmap getIcon() {

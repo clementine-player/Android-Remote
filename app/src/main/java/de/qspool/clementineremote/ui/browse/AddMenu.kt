@@ -14,10 +14,11 @@ import de.qspool.clementineremote.backend.AddAction
 
 /**
  * What a long press on an item of the library or search results offers, as Clementine's own
- * library does: the ways to put its songs on the playlist, with [onKeep], keeping it on this
- * phone, and with [onSelect], selecting it to act on several items at once. Play next shows only
- * if Clementine [canPlayNext], and only the [actions] given show. Its items are tagged "addMenu_"
- * and the action's name, or "addMenu_KEEP" and "addMenu_SELECT".
+ * library does: the ways to put its songs on the playlist, with [onDownload], downloading them,
+ * with [onKeep], keeping it on this phone, and with [onSelect], selecting it to act on several
+ * items at once. Play next shows only if Clementine [canPlayNext], and only the [actions] given
+ * show. Its items are tagged "addMenu_" and the action's name, or "addMenu_DOWNLOAD",
+ * "addMenu_KEEP" and "addMenu_SELECT".
  */
 @Composable
 internal fun AddMenu(
@@ -27,6 +28,7 @@ internal fun AddMenu(
     onAdd: (AddAction) -> Unit,
     onSelect: (() -> Unit)? = null,
     onKeep: (() -> Unit)? = null,
+    onDownload: (() -> Unit)? = null,
     actions: Set<AddAction> = AddAction.entries.toSet(),
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
@@ -65,14 +67,19 @@ internal fun AddMenu(
         add(R.string.library_add_to_playlist, AddAction.APPEND)
         add(R.string.internet_replace_playlist, AddAction.REPLACE)
         add(R.string.library_open_in_new_playlist, AddAction.NEW_PLAYLIST)
-        if (onKeep != null) {
+        if (onDownload != null || onKeep != null) {
             if (hasPlayGroup || hasPlaylistGroup) {
                 HorizontalDivider()
             }
-            item(R.string.sync_keep, "KEEP", onKeep)
+            if (onDownload != null) {
+                item(R.string.menu_download, "DOWNLOAD", onDownload)
+            }
+            if (onKeep != null) {
+                item(R.string.sync_keep, "KEEP", onKeep)
+            }
         }
         if (onSelect != null) {
-            if (hasPlayGroup || hasPlaylistGroup || onKeep != null) {
+            if (hasPlayGroup || hasPlaylistGroup || onDownload != null || onKeep != null) {
                 HorizontalDivider()
             }
             item(R.string.library_select, "SELECT", onSelect)

@@ -69,15 +69,16 @@ import de.qspool.clementineremote.ui.browse.BrowseLevel
 import de.qspool.clementineremote.ui.browse.BrowseSelectionBar
 import de.qspool.clementineremote.ui.browse.BrowseTile
 import de.qspool.clementineremote.ui.browse.ItemKind
-import de.qspool.clementineremote.ui.browse.MarkPlayingSong
+import de.qspool.clementineremote.ui.browse.LibraryLists
 import de.qspool.clementineremote.ui.browse.OpenedActions
 import de.qspool.clementineremote.ui.browse.rememberLevelListState
+import de.qspool.clementineremote.ui.browse.toggle
 import de.qspool.clementineremote.ui.downloads.KeepSheet
 import de.qspool.clementineremote.ui.search.SearchResultsContent
 import de.qspool.clementineremote.ui.search.SearchSection
 
 /**
- * The library: Clementine's library, browsed level by level (artists, their albums, their songs).
+ * The library: Clementine's library, browsed level by level (artists, then their songs by album).
  * Tapping a song plays it and those after it, or adds it to the playlist, as
  * [de.qspool.clementineremote.backend.SongTap] says; a long press offers the other ways to put an
  * item on the playlist, keeping artists and albums on this phone, and selecting items to add or download.
@@ -109,7 +110,7 @@ fun LibraryScreen(viewModel: LibraryViewModel) {
             Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         }
     }
-    MarkPlayingSong {
+    LibraryLists {
         LibraryContent(
             state,
             onOpen = viewModel::open,
@@ -258,16 +259,17 @@ internal fun LibraryContent(
                         if (selected.isEmpty()) {
                             onOpen(item)
                         } else {
-                            selection = selection.toggle(index)
+                            selection = selection.toggle(setOf(index))
                         }
                     },
-                    onToggle = { index -> selection = selection.toggle(index) },
+                    onToggle = { selection = selection.toggle(it) },
                     onAdd = { item, action -> onAdd(listOf(item), action) },
                     canPlayNext = canPlayNext,
                     tag = "library",
                     listState = listState,
                     canKeep = canKeep,
                     onKeep = onKeep,
+                    onDownload = { onDownload(listOf(it)) },
                     header = {
                         if (shown.opened == null && selected.isEmpty()) {
                             smartPlaylists(
@@ -285,8 +287,6 @@ internal fun LibraryContent(
         }
     }
 }
-
-private fun Set<Int>.toggle(index: Int) = if (index in this) this - index else this + index
 
 private val LibrarySelectionSaver = listSaver<Set<Int>, Int>(
     save = { it.toList() },

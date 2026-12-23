@@ -7,21 +7,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -34,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,17 +48,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.AddAction
 import de.qspool.clementineremote.backend.database.SongSelectItem
+import de.qspool.clementineremote.ui.queue.PlayingBars
 import de.qspool.clementineremote.ui.queue.PlayingTitle
 
 /**
@@ -81,48 +92,161 @@ private val LevelListStatesSaver = listSaver<MutableList<LazyListState>, Int>(
 /**
  * The items of a level: tapping one runs [onClick]. A long press offers the ways to put it on the
  * playlist ([onAdd]), keeping it on this phone ([onKeep], for items it [canKeep]) and selecting it
- * ([onToggle]); while items are selected, it selects or deselects it instead. The list is tagged
- * [tag], for tests.
+ * ([onToggle]); while items are selected, it selects or deselects it instead. An artist's songs are
+ * under headers for their albums, whose menus offer the same for the whole album, and with
+ * [onDownload], downloading it. The list is tagged [tag], for tests.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun BrowseItems(
     shown: BrowseLevel,
     selection: Set<Int>,
     onClick: (Int, SongSelectItem) -> Unit,
-    onToggle: (Int) -> Unit,
+    onToggle: (Set<Int>) -> Unit,
     onAdd: (SongSelectItem, AddAction) -> Unit,
     canPlayNext: Boolean,
     tag: String,
     listState: LazyListState = rememberLazyListState(),
     canKeep: (SongSelectItem) -> Boolean = { false },
     onKeep: (SongSelectItem) -> Unit = {},
+    onDownload: ((SongSelectItem) -> Unit)? = null,
     /** Rows above the items, such as the library's smart playlists. */
     header: LazyListScope.() -> Unit = {},
 ) {
+    @Composable
+    fun Row(index: Int, section: BrowseSection? = null) {
+        val item = shown.items[index]
+        BrowseRow(
+            shown.kind, item, index in selection,
+            onClick = { onClick(index, item) },
+            onAdd = { onAdd(item, it) },
+            canPlayNext = canPlayNext,
+            onSelect = { onToggle(setOf(index)) },
+            selecting = selection.isNotEmpty(),
+            onKeep = if (canKeep(item)) ({ onKeep(item) }) else null,
+            compact = section != null,
+            // Numbers from several albums, in a year, would be in no order.
+            track = if (section?.kind == ItemKind.ALBUM) item.track else 0,
+        )
+    }
+
     LazyColumn(Modifier.fillMaxSize().testTag(tag), state = listState) {
         header()
-        itemsIndexed(shown.items) { index, item ->
-            BrowseRow(
-                shown.kind, item, index in selection,
-                onClick = { onClick(index, item) },
-                onAdd = { onAdd(item, it) },
-                canPlayNext = canPlayNext,
-                onSelect = { onToggle(index) },
-                selecting = selection.isNotEmpty(),
-                onKeep = if (canKeep(item)) {
-                    { onKeep(item) }
-                } else {
-                    null
-                },
+        if (shown.sections.isEmpty()) {
+            items(shown.items.size) { Row(it) }
+        }
+        shown.sections.forEachIndexed { number, section ->
+            stickyHeader {
+                var menu by remember { mutableStateOf(false) }
+                val songs = section.range.toSet()
+                val isAlbum = section.kind == ItemKind.ALBUM
+                BrowseSectionHeader(
+                    section.item.listTitle,
+                    // Without a name, there's no album to have a cover.
+                    album = if (isAlbum) section.item.album.orEmpty() else "",
+                    artists = listOfNotNull(shown.opened?.listTitle, section.item.artist),
+                    songUrl = shown.songUrl(section),
+                    ahead = shown.sections.drop(number + 1).take(3).map(shown::songUrl),
+                ) {
+                    if (selection.isNotEmpty()) {
+                        val description = stringResource(R.string.library_select)
+                        Checkbox(
+                            checked = selection.containsAll(songs),
+                            // Selects the rest of the album, or if there's none, deselects it.
+                            onCheckedChange = { all -> onToggle(if (all) songs - selection else songs) },
+                            modifier = Modifier.semantics { contentDescription = description }.testTag("sectionSelect"),
+                        )
+                    } else {
+                        SectionMenuButton { menu = true }
+                    }
+                    AddMenu(
+                        menu,
+                        onDismiss = { menu = false },
+                        canPlayNext = canPlayNext,
+                        onAdd = { onAdd(section.item, it) },
+                        onSelect = { onToggle(songs) },
+                        onKeep = if (canKeep(section.item)) ({ onKeep(section.item) }) else null,
+                        onDownload = onDownload?.let { download -> { download(section.item) } },
+                    )
+                }
+            }
+            items(section.range.count()) { Row(section.range.first + it, section) }
+        }
+    }
+}
+
+/** A song of [section], which stands for its album. */
+private fun BrowseLevel.songUrl(section: BrowseSection): String = items[section.range.first].url.orEmpty()
+
+/** These selected items with each of [items] selected if it wasn't, and not if it was. */
+internal fun Set<Int>.toggle(items: Set<Int>): Set<Int> = (this - items) + (items - this)
+
+/**
+ * The header of an album (or year) in an artist's songs, with an [action] for all of it at its end.
+ * It has the cover of [album], if there is one: that of [songUrl], one of its songs, in Clementine's
+ * library, or else one on the phone, by any of [artists]. The headers below are of the songs [ahead].
+ */
+@Composable
+internal fun BrowseSectionHeader(
+    title: String,
+    album: String,
+    artists: List<String>,
+    songUrl: String = "",
+    ahead: List<String> = emptyList(),
+    action: @Composable () -> Unit,
+) {
+    val covers = LocalAlbumCovers.current
+    val phoneCover by produceState<ImageBitmap?>(null, covers, album, artists) {
+        value = if (album.isEmpty()) null else covers.cover(album, artists)
+    }
+    val libraryCover by produceState<ImageBitmap?>(null, covers, album, songUrl) {
+        value = null
+        if (album.isNotEmpty() && songUrl.isNotEmpty()) covers.libraryCover(songUrl, ahead).collect { value = it }
+    }
+    val cover = libraryCover ?: phoneCover
+    // Opaque, as it stays at the top while its songs scroll under it.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            // Read together, so it's clear which album the action is for.
+            .semantics { isTraversalGroup = true }
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        cover?.let {
+            Image(
+                it,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.padding(end = 12.dp).size(48.dp).clip(RoundedCornerShape(8.dp)).testTag("sectionCover"),
             )
         }
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() }.testTag("sectionTitle"),
+        )
+        Box { action() }
+    }
+}
+
+/** Opens the menu of a [BrowseSectionHeader]. */
+@Composable
+internal fun SectionMenuButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.testTag("sectionMenu")) {
+        Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.shell_more))
     }
 }
 
 /**
  * An item of a level, of [kind]: tapping it runs [onClick]. A long press offers the ways to put
  * it on the playlist ([onAdd]) and, with [onKeep] and [onSelect], keeping it on this phone and
- * selecting it; while [selecting], it runs [onSelect] straight away. The song playing
+ * selecting it; while [selecting], it runs [onSelect] straight away. A song under a header is
+ * [compact], with its [track] number, when it has one (it's over 0). The song playing
  * ([LocalPlayingSong]) is marked, as in the queue.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -137,28 +261,105 @@ internal fun BrowseRow(
     onSelect: (() -> Unit)? = null,
     selecting: Boolean = false,
     onKeep: (() -> Unit)? = null,
+    compact: Boolean = false,
+    track: Int = 0,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Box {
-        ListItem(
-            headlineContent = {
-                val playing = LocalPlayingSong.current?.takeIf { kind == ItemKind.SONG && it.matches(item) }
-                PlayingTitle(item.listTitle, marked = playing != null, playing = playing?.isPlaying == true)
-            },
-            supportingContent = { Text(item.listSubtitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            leadingContent = { Leading(kind, item) },
-            colors = ListItemDefaults.colors(
-                containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-            ),
-            modifier = Modifier
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClickLabel = stringResource(R.string.shell_more),
-                    onLongClick = { if (selecting && onSelect != null) onSelect() else menu = true },
-                )
-                .semantics { selected = isSelected },
+    val playing = LocalPlayingSong.current?.takeIf { kind == ItemKind.SONG && it.matches(item) }
+    val background = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    val modifier = Modifier
+        .combinedClickable(
+            onClick = onClick,
+            onLongClickLabel = stringResource(R.string.shell_more),
+            onLongClick = { if (selecting && onSelect != null) onSelect() else menu = true },
         )
+        .semantics { selected = isSelected }
+    Box {
+        if (compact) {
+            AlbumSongRow(
+                item.listTitle, track, modifier.background(background),
+                subtitle = item.listSubtitle.orEmpty(),
+                marked = playing != null,
+                playing = playing?.isPlaying == true,
+            )
+        } else {
+            ListItem(
+                headlineContent = {
+                    PlayingTitle(item.listTitle, marked = playing != null, playing = playing?.isPlaying == true)
+                },
+                supportingContent = item.listSubtitle?.takeIf { it.isNotEmpty() }?.let { subtitle ->
+                    { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                },
+                leadingContent = { Leading(kind, item) },
+                colors = ListItemDefaults.colors(containerColor = background),
+                modifier = modifier,
+            )
+        }
         AddMenu(menu, onDismiss = { menu = false }, canPlayNext = canPlayNext, onAdd = onAdd, onSelect = onSelect, onKeep = onKeep)
+    }
+}
+
+/**
+ * A song under its album's header: small, as the header says the rest, but still tall enough to
+ * tap. It has its [track] number, or a note where that isn't known (it's 0). The
+ * song playing is [marked], moving while it's [playing].
+ */
+@Composable
+internal fun AlbumSongRow(
+    title: String,
+    track: Int,
+    modifier: Modifier = Modifier,
+    subtitle: String = "",
+    marked: Boolean = false,
+    playing: Boolean = marked,
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.widthIn(min = 24.dp), contentAlignment = Alignment.Center) {
+            if (marked) {
+                PlayingBars(
+                    playing = playing,
+                    color = MaterialTheme.colorScheme.primary,
+                    description = stringResource(R.string.queue_playing),
+                    modifier = Modifier.size(16.dp).testTag("playingBars"),
+                )
+            } else if (track > 0) {
+                Text(
+                    track.toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            } else {
+                Icon(
+                    painterResource(R.drawable.ic_music_note),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (marked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (marked) FontWeight.Medium else null,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotEmpty()) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

@@ -2,12 +2,22 @@ package de.qspool.clementineremote.ui.library
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.graphics.Bitmap
 import android.os.Looper
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnySibling
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,31 +25,35 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
-import de.qspool.clementineremote.R
 import de.qspool.clementineremote.App
+import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.AddAction
 import de.qspool.clementineremote.backend.Clementine
+import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.SongTap
 import de.qspool.clementineremote.backend.database.DynamicSongQuery
 import de.qspool.clementineremote.backend.database.SongSelectItem
 import de.qspool.clementineremote.backend.elements.DownloaderResult
 import de.qspool.clementineremote.backend.listener.OnLibraryDownloadListener
 import de.qspool.clementineremote.backend.pb.ClementineMessage
-import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.BrowseAddAction
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.BrowseAddResult
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestInsertUrls
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSmartPlaylistAdd
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SmartPlaylist
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncSourceKind
 import de.qspool.clementineremote.backend.sync.RefreshPolicy
 import de.qspool.clementineremote.backend.sync.SyncRule
 import de.qspool.clementineremote.backend.sync.SyncSources
-import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SmartPlaylist
-import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncSourceKind
+import de.qspool.clementineremote.ui.browse.AlbumCovers
 import de.qspool.clementineremote.ui.browse.BrowseLevel
+import de.qspool.clementineremote.ui.browse.BrowseSection
 import de.qspool.clementineremote.ui.browse.ItemKind
+import de.qspool.clementineremote.ui.browse.LocalAlbumCovers
 import de.qspool.clementineremote.ui.search.GROUP_ARTIST
 import de.qspool.clementineremote.ui.search.SearchCandidate
 import de.qspool.clementineremote.ui.search.SearchItem
@@ -50,13 +64,17 @@ import de.qspool.clementineremote.ui.search.SearchSections
 import de.qspool.clementineremote.ui.search.librarySearchCandidates
 import de.qspool.clementineremote.ui.search.toSongSelectItem
 import de.qspool.clementineremote.ui.theme.ClementineTheme
-import kotlinx.coroutines.Dispatchers
+import java.io.File
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
-import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -67,7 +85,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import java.io.File
 
 /** The library browses Clementine's library level by level and acts on what's picked. */
 @RunWith(RobolectricTestRunner::class)
@@ -144,7 +161,7 @@ class LibraryScreenTest {
     ).also { idle() }
 
     @Test
-    fun browsesArtistsAlbumsAndSongs() {
+    fun browsesArtistsAndTheirSongsUnderAlbums() {
         val sent = mutableListOf<ClementineMessage>()
         val library = viewModel(sent)
 
@@ -156,14 +173,13 @@ class LibraryScreenTest {
         library.open(shown.items[1])
         idle()
         shown = library.state.value.shown!!
-        assertEquals(ItemKind.ALBUM, shown.kind)
-        assertEquals(listOf("Nocturnes, Op. 9"), shown.items.map { it.listTitle })
-
-        library.open(shown.items[0])
-        idle()
-        shown = library.state.value.shown!!
         assertEquals(ItemKind.SONG, shown.kind)
         assertEquals(2, shown.items.size)
+        assertEquals(listOf("Nocturnes, Op. 9"), shown.sections.map { it.item.listTitle })
+        assertEquals(listOf(0..1), shown.sections.map { it.range })
+        assertEquals(listOf(1, 2), shown.items.map { it.track })
+        // The headers say whose they are, and on what album.
+        assertEquals(listOf("", ""), shown.items.map { it.listSubtitle })
 
         // Opening a song puts it, and those after it, on the playlist.
         library.open(shown.items[0])
@@ -171,7 +187,11 @@ class LibraryScreenTest {
         assertEquals(listOf(MsgType.INSERT_URLS), sent.map { it.messageType })
         assertEquals(listOf("file:///chopin/1.ogg", "file:///chopin/2.ogg"), sent[0].message.requestInsertUrls.urlsList)
 
-        assertTrue(library.back())
+        // The album can still be added on its own.
+        library.addToPlaylist(listOf(shown.sections[0].item))
+        idle()
+        assertEquals(listOf("file:///chopin/1.ogg", "file:///chopin/2.ogg"), sent[1].message.requestInsertUrls.urlsList)
+
         assertTrue(library.back())
         assertFalse(library.back())
     }
@@ -183,9 +203,6 @@ class LibraryScreenTest {
         val library = viewModel(sent, onPhone = onPhone)
         val chopin = library.state.value.shown!!.items.first { it.listTitle == "Frédéric Chopin" }
         library.open(chopin)
-        idle()
-        val album = library.state.value.shown!!.items.single()
-        library.open(album)
         idle()
         val songs = library.state.value.shown!!.items
 
@@ -234,8 +251,6 @@ class LibraryScreenTest {
         val sent = mutableListOf<ClementineMessage>()
         val library = viewModel(sent, tap = SongTap.ADD)
         library.open(library.state.value.shown!!.items.first { it.listTitle == "Frédéric Chopin" })
-        idle()
-        library.open(library.state.value.shown!!.items.single())
         idle()
         val song = library.state.value.shown!!.items[0]
 
@@ -321,11 +336,9 @@ class LibraryScreenTest {
         idle()
         library.open(chopin)
         idle()
-        val album = library.state.value.shown!!.items.single()
+        val album = library.state.value.shown!!.sections.single().item
         assertTrue(library.canKeep(album))
         library.keep(album)
-        idle()
-        library.open(album)
         idle()
         // Songs come later: the library on the phone doesn't have Clementine's ids for them.
         assertFalse(library.canKeep(library.state.value.shown!!.items[0]))
@@ -508,13 +521,14 @@ class LibraryScreenTest {
         assertTrue(sections.songs.isEmpty())
         assertEquals(ItemKind.ARTIST, sections.top?.kind)
 
-        // The artist opens to its albums, and adds all its songs.
+        // The artist opens to their songs, under their albums, and adds them all.
         val chopin = sections.artists.single().toSongSelectItem(context.resources, SearchSection.ARTISTS, icon = { null })
         library.openResult(chopin)
         idle()
         val page = library.state.value.search!!.pages.single() as SearchPage.Opened
-        assertEquals(ItemKind.ALBUM, page.level.kind)
-        assertEquals(listOf("Nocturnes, Op. 9"), page.level.items.map { it.listTitle })
+        assertEquals(ItemKind.SONG, page.level.kind)
+        assertEquals(2, page.level.items.size)
+        assertEquals(listOf("Nocturnes, Op. 9"), page.level.sections.map { it.item.listTitle })
         library.addResults(listOf(chopin))
         idle()
         assertEquals(listOf("file:///chopin/1.ogg", "file:///chopin/2.ogg"), sent.single().message.requestInsertUrls.urlsList)
@@ -643,6 +657,125 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun anAlbumsHeaderOffersWhatTheAlbumDid() {
+        val songs = (1..4).map { item("Song $it", 2) }
+        val level = BrowseLevel(
+            item("Frédéric Chopin", 0), ItemKind.SONG, songs,
+            listOf(
+                BrowseSection(item("Nocturnes", 1), ItemKind.ALBUM, 0..1),
+                BrowseSection(item("Préludes", 1), ItemKind.ALBUM, 2..3),
+            ),
+        )
+        val done = mutableListOf<String>()
+        fun inHeader(album: String, tag: String) = hasTestTag(tag) and hasAnySibling(hasText(album))
+        fun names(items: List<SongSelectItem>) = items.joinToString { it.listTitle }
+        compose.setContent {
+            ClementineTheme(dynamicColor = false) {
+                LibraryContent(
+                    LibraryState(LibraryStatus.Ready, listOf(level)),
+                    onOpen = { done += "open ${it.listTitle}" },
+                    onBack = {},
+                    onSyncLibrary = {},
+                    onAdd = { items, action -> done += "add ${names(items)} $action" },
+                    onDownload = { done += "download ${names(it)}" },
+                    canKeep = { it.level == 1 },
+                    onKeep = { done += "keep ${it.listTitle}" },
+                )
+            }
+        }
+
+        compose.onNodeWithText("Song 3").performClick()
+        for (choice in listOf("PLAY_NOW", "DOWNLOAD", "KEEP")) {
+            compose.onNode(inHeader("Préludes", "sectionMenu")).performClick()
+            compose.onNodeWithTag("addMenu_$choice").performClick()
+        }
+        // Selecting an album selects its songs; more can be selected, by song or by album.
+        compose.onNode(inHeader("Préludes", "sectionMenu")).performClick()
+        compose.onNodeWithTag("addMenu_SELECT").performClick()
+        compose.onNode(inHeader("Préludes", "sectionSelect")).assertIsOn()
+        compose.onNodeWithText("Song 1").performClick()
+        compose.onNode(inHeader("Nocturnes", "sectionSelect")).assertIsOff().performClick()
+        compose.onNode(inHeader("Nocturnes", "sectionSelect")).assertIsOn()
+        compose.onNode(inHeader("Préludes", "sectionSelect")).performClick()
+        compose.onNodeWithTag("libraryAdd").performClick()
+
+        assertEquals(
+            listOf(
+                "open Song 3",
+                "add Préludes PLAY_NOW",
+                "download Préludes",
+                "keep Préludes",
+                "add Song 1, Song 2 APPEND",
+            ),
+            done)
+    }
+
+    @Test
+    fun anAlbumsHeaderHasItsCoverWhenThePhoneHasIt() {
+        fun album(name: String) = item(name, 1).apply { album = name }
+        val level = BrowseLevel(
+            item("Frédéric Chopin", 0), ItemKind.SONG, (1..2).map { item("Song $it", 2).apply { listSubtitle = "" } },
+            listOf(
+                BrowseSection(album("Nocturnes"), ItemKind.ALBUM, 0..0),
+                BrowseSection(album("Préludes"), ItemKind.ALBUM, 1..1),
+            ),
+        )
+        val cover = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val covers = AlbumCovers { title, artists ->
+            cover.takeIf { title == "Préludes" && "Frédéric Chopin" in artists }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalAlbumCovers provides covers) {
+                ClementineTheme(dynamicColor = false) {
+                    LibraryContent(
+                        LibraryState(LibraryStatus.Ready, listOf(level)),
+                        onOpen = {}, onBack = {}, onSyncLibrary = {}, onAdd = { _, _ -> }, onDownload = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNode(hasTestTag("sectionCover") and hasAnySibling(hasText("Préludes"))).assertIsDisplayed()
+        compose.onNode(hasTestTag("sectionCover") and hasAnySibling(hasText("Nocturnes"))).assertDoesNotExist()
+        // Small, so a long album fits on the screen.
+        compose.onNodeWithText("Song 1").assertHeightIsEqualTo(40.dp)
+    }
+
+    @Test
+    fun anAlbumsHeaderHasItsCoverFromClementine() {
+        val level = BrowseLevel(
+            item("Frédéric Chopin", 0), ItemKind.SONG,
+            (0..5).map { item("Song $it", 2).apply { url = "file:///$it.ogg" } },
+            (0..5).map { BrowseSection(item("Album $it", 1).apply { album = "Album $it" }, ItemKind.ALBUM, it..it) },
+        )
+        val cover = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val asked = mutableMapOf<String, List<String>>()
+        val covers = object : AlbumCovers {
+            override suspend fun cover(title: String, artists: List<String>) = null
+
+            override fun libraryCover(songUrl: String, ahead: List<String>): Flow<ImageBitmap> {
+                asked[songUrl] = ahead
+                return if (songUrl == "file:///1.ogg") flowOf(cover) else emptyFlow()
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalAlbumCovers provides covers) {
+                ClementineTheme(dynamicColor = false) {
+                    LibraryContent(
+                        LibraryState(LibraryStatus.Ready, listOf(level)),
+                        onOpen = {}, onBack = {}, onSyncLibrary = {}, onAdd = { _, _ -> }, onDownload = {},
+                    )
+                }
+            }
+        }
+
+        compose.onNode(hasTestTag("sectionCover") and hasAnySibling(hasText("Album 1"))).assertIsDisplayed()
+        compose.onNode(hasTestTag("sectionCover") and hasAnySibling(hasText("Album 0"))).assertDoesNotExist()
+        // The next few are asked for before they're scrolled to.
+        assertEquals(listOf("file:///1.ogg", "file:///2.ogg", "file:///3.ogg"), asked["file:///0.ogg"])
+    }
+
+    @Test
     fun syncsTheLibraryWhenConnectedKeepingTheOldOneMeanwhile() {
         var listener: OnLibraryDownloadListener? = null
         val library = LibraryViewModel(
@@ -687,7 +820,7 @@ class LibraryScreenTest {
         settle()
 
         // Chopin is tapped just as the sync finishes: the refresh starts reading before Chopin's
-        // albums are shown, and finishes after.
+        // songs are shown, and finishes after.
         library.open(library.state.value.shown!!.items.single { it.listTitle == "Frédéric Chopin" })
         listener!!.OnLibraryDownloadFinished(DownloaderResult(0, DownloaderResult.DownloadResult.SUCCESSFUL))
         settle()

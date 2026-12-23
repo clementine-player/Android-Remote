@@ -83,7 +83,7 @@ public abstract class DynamicSongQuery {
         }
 
         query.append(", cast(filename as TEXT) "); // URL
-        query.append(", artist, album ");
+        query.append(", artist, album, track ");
 
         query.append(" FROM ");
         query.append(fromTable);
@@ -209,6 +209,8 @@ public abstract class DynamicSongQuery {
 
         item.setSelection(selection);
         item.setUrl(url);
+        item.setArtist(artist);
+        item.setAlbum(album);
 
         if (selection[mLevel].isEmpty()) {
             item.setListTitle(unknownItem);
@@ -224,6 +226,8 @@ public abstract class DynamicSongQuery {
         if (isTitleLevel()) {
             item.setListSubtitle((artist.isEmpty() ? unknownItem : artist)
                     + " / " + (album.isEmpty() ? unknownItem : album));
+            // Clementine has 0 or -1 for songs without a number.
+            item.setTrack(Math.max(0, c.getInt(mSelectedFields.length+4)));
         } else {
             int count = countItems(item.getSelection());
             item.setListSubtitle(
