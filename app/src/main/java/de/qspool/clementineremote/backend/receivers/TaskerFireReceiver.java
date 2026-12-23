@@ -20,11 +20,16 @@ package de.qspool.clementineremote.backend.receivers;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Message;
+import android.util.Log;
+
+import java.util.Collections;
 
 import de.qspool.clementineremote.App;
+import de.qspool.clementineremote.SharedPreferencesKeys;
 import de.qspool.clementineremote.backend.ClementinePlayerConnection;
 import de.qspool.clementineremote.backend.ClementineService;
 import de.qspool.clementineremote.backend.pb.ClementineMessage;
@@ -34,6 +39,17 @@ import de.qspool.clementineremote.utils.bundle.BundleScrubber;
 import de.qspool.clementineremote.utils.bundle.PluginBundleManager;
 
 public class TaskerFireReceiver extends BroadcastReceiver {
+
+    /**
+     * Whether the user has connected to this Clementine before. Actions saved before they were
+     * signed keep working with one.
+     */
+    private static boolean isKnown(String ip) {
+        SharedPreferences prefs = App.getPreferences();
+        return ip.equals(prefs.getString(SharedPreferencesKeys.SP_KEY_IP, null))
+                || prefs.getStringSet(SharedPreferencesKeys.SP_KNOWN_IP, Collections.emptySet())
+                        .contains(ip);
+    }
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -61,6 +77,11 @@ public class TaskerFireReceiver extends BroadcastReceiver {
                 int auth = bundle.getInt(PluginBundleManager.BUNDLE_EXTRA_INT_AUTH, 0);
                 // Reject empty hosts or out-of-range ports before InetSocketAddress.
                 if (ip == null || ip.trim().isEmpty() || port < 1 || port > 65535) {
+                    return;
+                }
+                // Any app can send this, so only connect where the user chose to.
+                if (!PluginBundleManager.isSigned(bundle) && !isKnown(ip.trim())) {
+                    Log.w("TaskerFireReceiver", "Not connecting to a Clementine the user didn't choose");
                     return;
                 }
 

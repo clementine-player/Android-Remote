@@ -42,12 +42,17 @@ import de.qspool.clementineremote.utils.bundle.LocalePluginIntent
 import de.qspool.clementineremote.utils.bundle.PluginBundleManager
 
 /**
- * Sets up a Tasker (Locale plug-in) action: [TaskerScreen]. Done, or back with valid settings,
- * saves the action for Tasker; back with an invalid port leaves it as it was.
+ * Sets up a Tasker (Locale plug-in) action: [TaskerScreen]. Done, or back after changing it to
+ * valid settings, saves the action for Tasker; back otherwise leaves it as it was. Any app can
+ * open this screen, with settings of its own, so leaving it alone mustn't approve them, or tell
+ * that app where the user's Clementine is.
  */
 class TaskerSettings : ComponentActivity() {
 
     private val form: TaskerViewModel by viewModels()
+
+    /** Whether the user tapped Done. */
+    private var done = false
 
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,7 +61,7 @@ class TaskerSettings : ComponentActivity() {
 
         if (!form.filled) {
             fill()
-            form.filled = true
+            form.markFilled()
         }
 
         setContent {
@@ -103,13 +108,15 @@ class TaskerSettings : ComponentActivity() {
             }
             if (blocked) return
         }
+        done = true
         finish()
     }
 
     override fun finish() {
         val port = form.validPort
         // Also guard back-navigation exit against saving a blank host or invalid port.
-        if (form.action != TaskerAction.CONNECT || (form.validHost && port != null)) {
+        val valid = form.action != TaskerAction.CONNECT || (form.validHost && port != null)
+        if (valid && (done || form.changed)) {
             setResult(RESULT_OK, result(port ?: Clementine.DefaultPort))
         }
         super.finish()

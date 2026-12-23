@@ -77,6 +77,23 @@ class TaskerSettingsTest {
         assertTrue(result.resultData.getStringExtra(LocalePluginIntent.EXTRA_STRING_BLURB)!!.endsWith("192.168.1.20:5600"))
     }
 
+    /** Any app can open the settings, so leaving them must neither approve nor reveal anything. */
+    @Test
+    fun backWithoutChangesSavesNothing() {
+        val scenario = launch()
+        scenario.onActivity { it.finish() }
+        assertEquals(Activity.RESULT_CANCELED, scenario.result.resultCode)
+    }
+
+    @Test
+    fun backSavesChanges() {
+        val scenario = launch()
+        compose.onNodeWithTag("tasker_play").performScrollTo().performClick()
+        compose.waitForIdle()
+        scenario.onActivity { it.finish() }
+        assertEquals(Activity.RESULT_OK, scenario.result.resultCode)
+    }
+
     @Test
     fun editsTheActionTaskerPasses() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
