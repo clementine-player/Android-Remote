@@ -147,11 +147,9 @@
 
     <string name="library_syncing">Kirjaston synkronointi Clementinesta</string>
     <string name="library_optimize">Optimoidaan tietokantaa</string>
-    <string name="library_empty">Kirjastoa ei vielä ole tässä puhelimessa. Vedä alaspäin ja synkronoi se Clementinesta.</string>
     <string name="library_no_search_results">Ei hakuehtoihisi osuvia kappaleita!</string>
     <string name="library_sync_error">Kirjastoa ei voitu synkronoida</string>
     <string name="library_title">Kirjasto</string>
-    <string name="library_sync_action">Synkronoi kirjasto</string>
     <string name="library_add_to_playlist">Lisää soittolistaan</string>
     <string name="library_add_to_queue">Lisää jonoon</string>
     <string name="library_open_in_new_playlist">Avaa uudessa soittolistassa</string>

@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.AddAction
 import de.qspool.clementineremote.backend.database.SongSelectItem
+import de.qspool.clementineremote.backend.elements.DownloaderResult
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SmartPlaylist
 import de.qspool.clementineremote.backend.sync.RefreshPolicy
 import de.qspool.clementineremote.ui.browse.AddMenu
@@ -86,8 +86,8 @@ import de.qspool.clementineremote.ui.search.SearchSection
  * Tapping a song plays it and those after it, or adds it to the playlist, as
  * [de.qspool.clementineremote.backend.SongTap] says; a long press offers the other ways to put an
  * item on the playlist, keeping artists and albums on this phone, and selecting items to add or download.
- * Searching it shows what matched in sections, as the Search screen does. Pulling down downloads
- * the library from Clementine again.
+ * Searching it shows what matched in sections, as the Search screen does. Opening it
+ * downloads the library from Clementine, and pulling down does again.
  */
 @Composable
 fun LibraryScreen(viewModel: LibraryViewModel) {
@@ -252,8 +252,8 @@ internal fun LibraryContent(
             onRefresh = onSyncLibrary,
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("libraryRefresh"),
         ) {
-            if (state.status == LibraryStatus.Missing) {
-                Missing(onSyncLibrary)
+            if (state.status is LibraryStatus.Failed) {
+                Failed(state.status.reason)
             } else if (search != null && search.sections.isEmpty && search.pages.isEmpty()) {
                 NoResults()
             } else if (search != null) {
@@ -480,28 +480,33 @@ private fun Opened(
     }
 }
 
-/** No library on this phone yet. Scrollable, so pulling down downloads it too. */
+/** The library couldn't be synced, and isn't on this phone. Scrollable, so pulling down tries again. */
 @Composable
-private fun Missing(onSync: () -> Unit) {
+private fun Failed(reason: DownloaderResult) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp).testTag("libraryFailed"),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
             painterResource(R.drawable.ic_album),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.padding(bottom = 8.dp).size(48.dp),
         )
         Text(
-            stringResource(R.string.library_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            stringResource(R.string.library_download_failed),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onSync, modifier = Modifier.testTag("btnSyncLibrary")) {
-            Text(stringResource(R.string.library_sync_action))
+        for (text in listOf(reason.getMessage(LocalContext.current), stringResource(R.string.library_pull_to_retry))) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

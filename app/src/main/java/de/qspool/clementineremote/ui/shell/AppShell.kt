@@ -504,6 +504,12 @@ private fun Destinations(
                 }
             }
             Destination.LIBRARY -> {
+                // Sync the library, also once connected again.
+                val connection by RemoteRepository.connection.collectAsStateWithLifecycle()
+                LifecycleResumeEffect(library, connection) {
+                    library.onShown()
+                    onPauseOrDispose {}
+                }
                 FilterableTopBar(
                     host,
                     onConnection,

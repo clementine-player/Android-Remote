@@ -150,14 +150,12 @@
 
     <string name="library_syncing">Συγχρονισμός της βιβλιοθήκης από το Clementine</string>
     <string name="library_optimize">Βελτιστοποίηση βάσης δεδομένων</string>
-    <string name="library_empty">Η βιβλιοθήκη δεν βρίσκεται ακόμη σε αυτό το τηλέφωνο. Σύρετε προς τα κάτω για να τη συγχρονίσετε από το Clementine.</string>
     <string name="library_no_search_results">Δεν υπάρχουν τραγούδια που ταιριάζουν στα κριτήρια της αναζήτησής σας!</string>
     <string name="library_sync_error">Δεν ήταν δυνατός ο συγχρονισμός της βιβλιοθήκης</string>
     <string name="library_title">Βιβλιοθήκη</string>
     <!-- A folder at the top of the library holding Clementine's smart playlists, such as Newest
          tracks, as Clementine's own library shows them. -->
     <string name="library_smart_playlists">Έξυπνες λίστες αναπαραγωγής</string>
-    <string name="library_sync_action">Συγχρονισμός βιβλιοθήκης</string>
     <string name="library_add_to_playlist">Προσθήκη στη λίστα αναπαραγωγής</string>
     <string name="library_add_to_queue">Προσθήκη στη λίστα αναμονής</string>
     <string name="library_open_in_new_playlist">Άνοιγμα σε νέα λίστα αναπαραγωγής</string>

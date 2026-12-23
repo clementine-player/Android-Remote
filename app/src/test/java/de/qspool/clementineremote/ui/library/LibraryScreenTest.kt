@@ -603,20 +603,17 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun withoutALibraryOffersToDownloadIt() {
-        val library = viewModel(mutableListOf(), exists = false)
-        assertEquals(LibraryStatus.Missing, library.state.value.status)
-
-        var downloads = 0
-        val state = library.state.value
+    fun aLibraryThatCouldntBeDownloadedSaysWhy() {
+        val reason = DownloaderResult(0, DownloaderResult.DownloadResult.NETWORK_NOT_ALLOWED)
         compose.setContent {
             ClementineTheme(dynamicColor = false) {
-                LibraryContent(state, {}, {}, { downloads++ }, { _, _ -> }, {})
+                LibraryContent(LibraryState(LibraryStatus.Failed(reason)), {}, {}, {}, { _, _ -> }, {})
             }
         }
-        compose.onNodeWithTag("btnSyncLibrary").performClick()
 
-        assertEquals(1, downloads)
+        compose.onNodeWithText(context.getString(R.string.library_download_failed)).assertIsDisplayed()
+        compose.onNodeWithText(reason.getMessage(context)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.library_pull_to_retry)).assertIsDisplayed()
     }
 
     private fun item(title: String, level: Int) = SongSelectItem().apply {
@@ -782,6 +779,23 @@ class LibraryScreenTest {
         assertEquals(listOf("file:///1.ogg", "file:///2.ogg", "file:///3.ogg"), asked["file:///0.ogg"])
     }
 
+    /** A library that syncs, as [onSync] is told, from a Clementine that's [connected]. */
+    private fun syncingViewModel(
+        exists: () -> Boolean,
+        connected: () -> Boolean = { true },
+        io: CoroutineDispatcher = Dispatchers.Unconfined,
+        onSync: (OnLibraryDownloadListener) -> Unit,
+    ) = LibraryViewModel(
+        send = {},
+        newQuery = { TestQuery() },
+        io = io,
+        startSync = { onSync(it); null },
+        connected = connected,
+        libraryExists = exists,
+    )
+
+    private fun result(result: DownloaderResult.DownloadResult) = DownloaderResult(0, result)
+
     @Test
     fun artistRowsShowFullBleedCircularPhotosAndBackgroundFillTracksList() {
         val various = item("Various artists", 0).apply { selection = arrayOf(DynamicSongQuery.VARIOUS_ARTISTS) }
@@ -912,26 +926,28 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun syncsTheLibraryWhenConnectedKeepingTheOldOneMeanwhile() {
-        var listener: OnLibraryDownloadListener? = null
-        val library = LibraryViewModel(
-            send = {},
-            newQuery = { TestQuery() },
-            io = Dispatchers.Unconfined,
-            startSync = { listener = it; null },
-            connected = { true },
-            libraryExists = { true },
-        )
+    fun syncsTheLibraryWhenShownKeepingTheOldOneMeanwhile() {
+        val syncs = mutableListOf<OnLibraryDownloadListener>()
+        val library = syncingViewModel(exists = { true }) { syncs += it }
+        idle()
+        // Not until the library is shown.
+        assertTrue(syncs.isEmpty())
+        library.onShown()
         idle()
 
         // Syncing straight away, with the library on the phone still there to browse.
         assertTrue(library.state.value.status is LibraryStatus.Syncing)
         assertEquals(listOf("Erik Satie", "Frédéric Chopin"), library.state.value.shown!!.items.map { it.listTitle })
 
-        listener!!.OnLibraryDownloadFinished(DownloaderResult(0, DownloaderResult.DownloadResult.SUCCESSFUL))
+        syncs.single().OnLibraryDownloadFinished(result(DownloaderResult.DownloadResult.SUCCESSFUL))
         idle()
         assertEquals(LibraryStatus.Ready, library.state.value.status)
         assertEquals(2, library.state.value.shown!!.items.size)
+
+        // Up to date: showing it again doesn't sync again.
+        library.onShown()
+        idle()
+        assertEquals(1, syncs.size)
     }
 
     @Test
@@ -939,26 +955,20 @@ class LibraryScreenTest {
         var listener: OnLibraryDownloadListener? = null
         // Reads of the library run when this says, to interleave them as they can on a phone.
         val io = QueuedDispatcher()
-        val library = LibraryViewModel(
-            send = {},
-            newQuery = { TestQuery() },
-            io = io,
-            startSync = { listener = it; null },
-            connected = { true },
-            libraryExists = { true },
-        )
+        val library = syncingViewModel(exists = { true }, io = io) { listener = it }
         fun settle() {
             repeat(3) {
                 io.runAll()
                 idle()
             }
         }
+        library.onShown()
         settle()
 
         // Chopin is tapped just as the sync finishes: the refresh starts reading before Chopin's
         // songs are shown, and finishes after.
         library.open(library.state.value.shown!!.items.single { it.listTitle == "Frédéric Chopin" })
-        listener!!.OnLibraryDownloadFinished(DownloaderResult(0, DownloaderResult.DownloadResult.SUCCESSFUL))
+        listener!!.OnLibraryDownloadFinished(result(DownloaderResult.DownloadResult.SUCCESSFUL))
         settle()
 
         assertEquals(LibraryStatus.Ready, library.state.value.status)
@@ -966,38 +976,54 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun aFailedFirstSyncLeavesTheLibraryMissing() {
-        var listener: OnLibraryDownloadListener? = null
-        val library = LibraryViewModel(
-            send = {},
-            newQuery = { TestQuery() },
-            io = Dispatchers.Unconfined,
-            startSync = { listener = it; null },
-            connected = { true },
-            libraryExists = { false },
-        )
+    fun aFailedFirstSyncSaysWhyAndIsTriedAgainWhenShownAgain() {
+        val syncs = mutableListOf<OnLibraryDownloadListener>()
+        val library = syncingViewModel(exists = { false }) { syncs += it }
+        library.onShown()
         idle()
         assertTrue(library.state.value.status is LibraryStatus.Syncing)
 
-        listener!!.OnLibraryDownloadFinished(DownloaderResult(0, DownloaderResult.DownloadResult.CONNECTION_ERROR))
+        val failure = result(DownloaderResult.DownloadResult.CONNECTION_ERROR)
+        syncs.single().OnLibraryDownloadFinished(failure)
         idle()
-        assertEquals(LibraryStatus.Missing, library.state.value.status)
+        assertEquals(LibraryStatus.Failed(failure), library.state.value.status)
+
+        library.onShown()
+        idle()
+        assertTrue(library.state.value.status is LibraryStatus.Syncing)
+        assertEquals(2, syncs.size)
     }
 
     @Test
-    fun doesntSyncWhileNotConnected() {
-        var started = false
-        LibraryViewModel(
-            send = {},
-            newQuery = { TestQuery() },
-            io = Dispatchers.Unconfined,
-            startSync = { started = true; null },
-            connected = { false },
-            libraryExists = { true },
-        )
+    fun aFailedUpdateKeepsTheLibraryAndSaysWhy() {
+        var listener: OnLibraryDownloadListener? = null
+        val library = syncingViewModel(exists = { true }) { listener = it }
+        val said = mutableListOf<LibraryViewModel.Message>()
+        library.viewModelScope.launch { library.messages.collect { said += it } }
+        library.onShown()
         idle()
 
-        assertFalse(started)
+        val failure = result(DownloaderResult.DownloadResult.CONNECTION_ERROR)
+        listener!!.OnLibraryDownloadFinished(failure)
+        idle()
+        assertEquals(LibraryStatus.Ready, library.state.value.status)
+        assertEquals(listOf<LibraryViewModel.Message>(LibraryViewModel.Message.SyncFailed(failure)), said)
+    }
+
+    @Test
+    fun syncsOnceConnected() {
+        var connected = false
+        var syncs = 0
+        val library = syncingViewModel(exists = { false }, connected = { connected }) { syncs++ }
+        library.onShown()
+        idle()
+        assertEquals(0, syncs)
+        assertEquals(LibraryStatus.Missing, library.state.value.status)
+
+        connected = true
+        library.onShown()
+        idle()
+        assertEquals(1, syncs)
     }
 
     @Test
