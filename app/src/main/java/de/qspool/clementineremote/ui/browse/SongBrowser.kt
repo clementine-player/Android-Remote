@@ -1,10 +1,22 @@
 package de.qspool.clementineremote.ui.browse
 
+import androidx.annotation.PluralsRes
+import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.database.DynamicSongQuery
 import de.qspool.clementineremote.backend.database.SongSelectItem
 
 /** What the items of a level group: their field decides their icon. */
-enum class ItemKind { SOURCE, ARTIST, ALBUM, GENRE, YEAR, SONG }
+enum class ItemKind(
+    /** So many of them, such as "3 albums". */
+    @get:PluralsRes val counted: Int,
+) {
+    SOURCE(R.plurals.number_items),
+    ARTIST(R.plurals.number_artists),
+    ALBUM(R.plurals.search_number_albums),
+    GENRE(R.plurals.number_items),
+    YEAR(R.plurals.number_years),
+    SONG(R.plurals.queue_songs),
+}
 
 /** One level of songs browsed: the items under what was opened (nothing at the top). */
 data class BrowseLevel(
@@ -43,34 +55,24 @@ class SongBrowser(private val newQuery: () -> DynamicSongQuery) {
     fun level(opened: SongSelectItem?): BrowseLevel {
         val depth = opened?.let { it.level + 1 } ?: 0
         return query { query ->
-            if (opened != null && opensToSongs(query, opened)) {
+            if (opened != null && query.opensToSongs(opened.selection)) {
                 return@query songsLevel(query, opened)
             }
             query.level = depth
             query.selection = opened?.selection ?: emptyArray()
             BrowseLevel(
                 opened,
-                kind(query, depth),
+                query.getKind(depth),
                 query.selectData(),
-                openedKind = opened?.let { kind(query, it.level) },
+                openedKind = opened?.let { query.getKind(it.level) },
             )
         }
     }
 
-    /**
-     * Whether [item] is an artist with a level between them and their songs. Not Various artists,
-     * which holds every compilation: its albums have little to do with each other, and there can be
-     * very many.
-     */
-    private fun opensToSongs(query: DynamicSongQuery, item: SongSelectItem): Boolean =
-        item.level + 1 < query.maxLevels - 1 &&
-            kind(query, item.level) == ItemKind.ARTIST &&
-            item.selection.last() != DynamicSongQuery.VARIOUS_ARTISTS
-
     /** All the songs of [artist], in sections by the level below it. */
     private fun songsLevel(query: DynamicSongQuery, artist: SongSelectItem): BrowseLevel {
         val level = artist.level + 1
-        val kind = kind(query, level)
+        val kind = query.getKind(level)
         query.selection = artist.selection
         query.level = level
         val groups = query.selectData()
@@ -123,17 +125,6 @@ class SongBrowser(private val newQuery: () -> DynamicSongQuery) {
             return block(query)
         } finally {
             query.closeDatabase()
-        }
-    }
-
-    private fun kind(query: DynamicSongQuery, level: Int): ItemKind = when {
-        level == query.maxLevels - 1 -> ItemKind.SONG
-        else -> when (query.getField(level)) {
-            "search_provider" -> ItemKind.SOURCE
-            "album" -> ItemKind.ALBUM
-            "genre" -> ItemKind.GENRE
-            "year" -> ItemKind.YEAR
-            else -> ItemKind.ARTIST
         }
     }
 }

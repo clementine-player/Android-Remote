@@ -399,6 +399,16 @@
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
     </plurals>
+    <!-- In the library, how many artists a genre has. The placeholder is the number. -->
+    <plurals name="number_artists">
+        <item quantity="one">%d artist</item>
+        <item quantity="other">%d artists</item>
+    </plurals>
+    <!-- In the library grouped by artist and year, how many different years the albums under Various artists are from. The placeholder is the number. -->
+    <plurals name="number_years">
+        <item quantity="one">%d year</item>
+        <item quantity="other">%d years</item>
+    </plurals>
 
     <plurals name="songs_added">
         <item quantity="one">%d song added to current playlist</item>
