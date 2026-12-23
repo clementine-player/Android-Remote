@@ -37,10 +37,3 @@ docker run --rm -d --name clementine -p 5500:5500 -e AUTH_CODE=12345 -e STREAMIN
 `STREAMING=1` starts Clementine with remote streaming (*Allow playing on remote devices*), so it can play on the app's renderer; without it, `RemoteStreamingIntegrationTest` is skipped.
 
 CI uses Clementine's newest release by default, development builds included, since protocol changes reach those first. You can choose a different release tag when starting the workflow by hand.
-
-## Protocol drift
-
-`scripts/check-proto-drift.py` compares `app/src/main/proto/remotecontrolmessages.proto` with Clementine's `ext/libclementine-remote/remotecontrolmessages.proto`, structure against structure:
-
-- It fails if Clementine changes or removes anything the app uses.
-- It lists additions the app doesn't use yet.

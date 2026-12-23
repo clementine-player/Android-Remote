@@ -16,8 +16,6 @@ dependencies = [
     "pillow>=11",
     # store_graphics.py: the logo, from its SVG.
     "cairosvg>=2.7",
-    # check-proto-drift.py, with protoc.
-    "protobuf>=5",
     # play_crashes.py: the GitHub API, and google-auth's AuthorizedSession for Play's.
     "requests>=2.32",
 ]
@@ -32,8 +30,7 @@ dev = [
     # Pinned, so CI and local runs agree on what counts as an error.
     "ruff==0.16.9",
     "ty==0.0.84",
-    # Types for protobuf's generated modules, such as descriptor_pb2, and requests.
-    "types-protobuf>=5",
+    # Types for requests.
     "types-requests>=2.32",
 ]
 

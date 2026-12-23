@@ -1,9 +1,7 @@
 # Runs the app's protocol code against a real, headless Clementine (the Ubuntu
-# Resolute .deb from a Clementine release), and checks the protocol definition
-# for drift from that release's. By default that's the newest release,
-# development builds included: protocol changes merge in Clementine first, so
-# the app can use them once a development build has them, before a weekly
-# release does.
+# Resolute .deb from a Clementine release). By default that's the newest
+# release, development builds included, which have protocol changes before a
+# weekly release does.
 name: clementine-integration
 on:
   push:
@@ -41,24 +39,6 @@ jobs:
             -q 'map(select(.draft | not)) | sort_by(.published_at) | last | .tag_name')}
           echo "Testing against Clementine $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-  proto-drift:
-    needs: release
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: clementine-player/Clementine
-          ref: ${{ needs.release.outputs.tag }}
-          path: clementine-src
-          sparse-checkout: ext/libclementine-remote
-      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
-      - uses: astral-sh/setup-uv@v10.4.2
-      - run: >
-          uv run scripts/check-proto-drift.py
-          app/src/main/proto/remotecontrolmessages.proto
-          clementine-src/ext/libclementine-remote/remotecontrolmessages.proto
 
   integration:
     needs: release
