@@ -133,7 +133,7 @@ class DownloadsViewModel(
         }
     }
 
-    /** What's open of the songs on this phone, by artist, album or song: the last one shows. */
+    /** What's open of the songs on this phone, by artist: the last one shows. */
     val browsing: StateFlow<List<BrowsePage>> = _browsing.asStateFlow()
 
     /** Opens [page] of the songs on this phone, over what's open. */

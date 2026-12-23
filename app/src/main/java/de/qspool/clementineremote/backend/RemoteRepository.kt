@@ -5,6 +5,7 @@ import androidx.annotation.VisibleForTesting
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.BuildConfig
 import de.qspool.clementineremote.backend.ClementinePlayerConnection.ConnectionStatus
+import de.qspool.clementineremote.backend.covers.LibraryCovers
 import de.qspool.clementineremote.backend.listener.PlayerConnectionListener
 import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
@@ -18,6 +19,7 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Serv
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SmartPlaylist
 import de.qspool.clementineremote.backend.streaming.ThisRenderer
 import de.qspool.clementineremote.backend.player.MySong
+import java.io.File
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -260,6 +262,9 @@ object RemoteRepository {
     @JvmStatic
     val browseMessages: SharedFlow<BrowseMessage> = _browseMessages.asSharedFlow()
 
+    /** The covers of the albums in Clementine's library. */
+    val covers = LibraryCovers(folder = { File(App.getApp().cacheDir, "covers") }, send = ::send)
+
     /** Whether Clementine plays on this phone (remote streaming). */
     @JvmStatic
     fun isPlayingHere(): Boolean = _outputs.value.active?.isThisPhone == true
@@ -318,6 +323,7 @@ object RemoteRepository {
         if (message.isErrorMessage) {
             return
         }
+        covers.handle(message.message)
         when (message.messageType) {
             MsgType.INFO -> {
                 val supported = ServerFeature.SERVER_FEATURE_RENDERING in

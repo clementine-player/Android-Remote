@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,8 @@ import de.qspool.clementineremote.BuildConfig
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.DownloadItem
 import de.qspool.clementineremote.backend.sync.KeptRule
+import de.qspool.clementineremote.ui.browse.LocalAlbumCovers
+import de.qspool.clementineremote.ui.browse.PhoneAlbumCovers
 import de.qspool.clementineremote.ui.settings.ClementineSettings
 import de.qspool.clementineremote.ui.shell.isTablet
 import de.qspool.clementineremote.utils.Utilities
@@ -87,15 +90,16 @@ fun DownloadsScreen(viewModel: DownloadsViewModel) {
     }
     browsing.lastOrNull()?.let { page ->
         BackHandler(onBack = viewModel::browseBack)
-        PhoneBrowseContent(
-            page,
-            state.onPhone,
-            playing = playing,
-            onOpen = viewModel::browse,
-            onBack = viewModel::browseBack,
-            onPlay = viewModel::play,
-            onShuffle = viewModel::shuffle,
-        )
+        CompositionLocalProvider(LocalAlbumCovers provides remember { PhoneAlbumCovers(context.applicationContext) }) {
+            PhoneBrowseContent(
+                page,
+                state.onPhone,
+                playing = playing,
+                onBack = viewModel::browseBack,
+                onPlay = viewModel::play,
+                onShuffle = viewModel::shuffle,
+            )
+        }
         return
     }
     // The rule open, as it is now; gone when it's removed.
@@ -147,7 +151,7 @@ fun DownloadsScreen(viewModel: DownloadsViewModel) {
         onRemoveKept = viewModel::remove,
         onOpenKept = viewModel::open,
         playing = playing,
-        // Browsed by artist and album where the app plays them, with testing features.
+        // Browsed by artist where the app plays them, with testing features.
         onBrowse = if (BuildConfig.TESTING_FEATURES) viewModel::browse else null,
     )
 }
@@ -171,7 +175,7 @@ internal fun DownloadsContent(
     onOpenKept: (KeptRule) -> Unit = {},
     /** The item key of the song playing on this phone. */
     playing: String? = null,
-    /** Opens an artist or album of the songs on this phone, listed by artist as the library is. */
+    /** Opens an artist of the songs on this phone, listed by artist as the library is. */
     onBrowse: ((BrowsePage) -> Unit)? = null,
 ) {
     // The finished download whose songs are being picked from, by id across rotation.

@@ -1,6 +1,7 @@
 package de.qspool.clementineremote.ui.downloads
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -22,7 +25,10 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,18 +42,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.qspool.clementineremote.R
+import de.qspool.clementineremote.ui.browse.AlbumSongRow
+import de.qspool.clementineremote.ui.browse.BrowseSectionHeader
 import de.qspool.clementineremote.ui.browse.BrowseTile
+import de.qspool.clementineremote.ui.browse.SectionMenuButton
 
 /** A level of the songs on this phone, under the artists at the top, as the library has. */
 sealed interface BrowsePage {
-    /** An artist's albums, then their songs on no album. */
+    /** An artist's songs, under their albums, then those on no album. */
     data class Artist(val name: String) : BrowsePage
-
-    data class Album(val title: String, val artist: String) : BrowsePage
 }
 
 /** An album on this phone: its songs there with its title and artist, by track. */
 data class PhoneAlbum(val title: String, val artist: String, val songs: List<DownloadedSong>)
+
+/** [DownloadedSong.track] has the disc's number in the thousands. */
+private const val DISC = 1000
 
 /** The albums [songs] are on, by title. Songs on no album aren't on any. */
 internal fun albums(songs: List<DownloadedSong>): List<PhoneAlbum> = songs
@@ -92,21 +102,21 @@ internal fun LazyListScope.phoneArtists(
             onOpen(BrowsePage.Artist(artist))
         }
     }
-    songRows(songs.filter { it.artist.isEmpty() }, playing, onPlay)
+    songRows(songs.filter { it.artist.isEmpty() }, playing, onPlay = onPlay)
 }
 
 /**
  * A level of the songs on this phone, from [songs], laid out as the library's: its name, what's
- * in it, Play and Shuffle, then the albums to open or the songs to play on the phone. The song
+ * in it, Play and Shuffle, then the songs to play on the phone, under their albums. The song
  * playing is marked.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PhoneBrowseContent(
     page: BrowsePage,
     songs: List<DownloadedSong>,
     /** The item key of the song playing on this phone. */
     playing: String?,
-    onOpen: (BrowsePage) -> Unit,
     onBack: () -> Unit,
     onPlay: (songs: List<DownloadedSong>, index: Int) -> Unit,
     onShuffle: (List<DownloadedSong>) -> Unit,
@@ -119,21 +129,25 @@ internal fun PhoneBrowseContent(
                 val own = albums.filter { it.artist == page.name }
                 // The albums' songs in their order, then those on no album.
                 val loose = songs.filter { it.artist == page.name && it.album.isEmpty() }
-                val inOrder = own.flatMap { it.songs } + loose
-                Opened(page.name, own.size + loose.size, inOrder, onBack, onPlay, onShuffle)
+                val sections = own + listOfNotNull(PhoneAlbum("", page.name, loose).takeIf { loose.isNotEmpty() })
+                val inOrder = sections.flatMap { it.songs }
+                Opened(page.name, inOrder.size, inOrder, onBack, onPlay, onShuffle)
                 LazyColumn(Modifier.fillMaxSize().testTag("phoneBrowse")) {
-                    items(own, key = { "album/${it.title}" }) { album ->
-                        val count = pluralStringResource(R.plurals.number_items, album.songs.size, album.songs.size)
-                        OpenRow(album.title, count, R.drawable.ic_album) { onOpen(BrowsePage.Album(album.title, album.artist)) }
+                    var before = 0
+                    for (album in sections) {
+                        val first = before
+                        stickyHeader(key = "album/${album.title}") {
+                            BrowseSectionHeader(
+                                album.title.ifEmpty { stringResource(R.string.unknown) },
+                                album = album.title,
+                                artists = listOf(album.artist),
+                            ) {
+                                PlayMenu(onPlay = { onPlay(album.songs, 0) }, onShuffle = { onShuffle(album.songs) })
+                            }
+                        }
+                        songRows(album.songs, playing, underAlbum = true) { _, index -> onPlay(inOrder, first + index) }
+                        before += album.songs.size
                     }
-                    songRows(loose, playing) { _, index -> onPlay(inOrder, inOrder.size - loose.size + index) }
-                }
-            }
-            is BrowsePage.Album -> {
-                val albumSongs = albums.firstOrNull { it.title == page.title && it.artist == page.artist }?.songs.orEmpty()
-                Opened(page.title, albumSongs.size, albumSongs, onBack, onPlay, onShuffle)
-                LazyColumn(Modifier.fillMaxSize().testTag("phoneBrowse")) {
-                    songRows(albumSongs, playing, onPlay)
                 }
             }
         }
@@ -186,7 +200,32 @@ private fun Opened(
     }
 }
 
-/** An artist or album to open, as the library shows them. */
+/** The menu of an album's header: playing it on this phone. */
+@Composable
+private fun PlayMenu(onPlay: () -> Unit, onShuffle: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    SectionMenuButton { open = true }
+    DropdownMenu(open, onDismissRequest = { open = false }) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.sync_play)) },
+            onClick = {
+                open = false
+                onPlay()
+            },
+            modifier = Modifier.testTag("sectionPlay"),
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.sync_shuffle)) },
+            onClick = {
+                open = false
+                onShuffle()
+            },
+            modifier = Modifier.testTag("sectionShuffle"),
+        )
+    }
+}
+
+/** An artist to open, as the library shows them. */
 @Composable
 private fun OpenRow(title: String, details: String, @DrawableRes icon: Int, onClick: () -> Unit) {
     ListItem(
@@ -198,14 +237,26 @@ private fun OpenRow(title: String, details: String, @DrawableRes icon: Int, onCl
     )
 }
 
-/** [songs] to play from the one tapped, on this phone, as the library shows songs. */
+/**
+ * [songs] to play from the one tapped, on this phone, as the library shows songs: with their artist
+ * and album, unless they're [underAlbum], under headers that say so.
+ */
 private fun LazyListScope.songRows(
     songs: List<DownloadedSong>,
     playing: String?,
+    underAlbum: Boolean = false,
     onPlay: (List<DownloadedSong>, Int) -> Unit,
 ) {
     itemsIndexed(songs, key = { _, song -> "song/${song.uri}" }) { index, song ->
         val isPlaying = song.uri.toString() == playing
+        val modifier = Modifier
+            .clickable { onPlay(songs, index) }
+            .semantics { selected = isPlaying }
+            .testTag("phoneBrowseSong")
+        if (underAlbum) {
+            AlbumSongRow(song.title, song.track % DISC, modifier, marked = isPlaying)
+            return@itemsIndexed
+        }
         ListItem(
             headlineContent = {
                 Text(
@@ -225,10 +276,7 @@ private fun LazyListScope.songRows(
             },
             leadingContent = { BrowseTile(if (isPlaying) R.drawable.ic_player_play else R.drawable.ic_music_note, playable = true) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            modifier = Modifier
-                .clickable { onPlay(songs, index) }
-                .semantics { selected = isPlaying }
-                .testTag("phoneBrowseSong"),
+            modifier = modifier,
         )
     }
 }

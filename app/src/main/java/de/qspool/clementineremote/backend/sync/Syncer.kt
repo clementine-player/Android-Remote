@@ -10,11 +10,11 @@ import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.ClementinePlayerConnection
 import de.qspool.clementineremote.backend.ClementinePlayerConnection.ConnectionStatus
 import de.qspool.clementineremote.backend.RemoteRepository
+import de.qspool.clementineremote.backend.downloader.DownloadManager
+import de.qspool.clementineremote.backend.downloader.DownloadNetwork
 import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestReportSyncState
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEdit
-import de.qspool.clementineremote.backend.downloader.DownloadManager
-import de.qspool.clementineremote.backend.downloader.DownloadNetwork
 import de.qspool.clementineremote.backend.streaming.ThisRenderer
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -167,6 +167,15 @@ object Syncer {
     fun songs(ruleId: Long): List<KeptSong> {
         val covers = SyncFiles.coversDir(context)
         return store(context).ruleItems(ruleId).map { KeptSong.of(it, covers) }
+    }
+
+    /** Every song kept on this phone from this Clementine. Reads the disk. */
+    @WorkerThread
+    fun allSongs(): List<KeptSong> {
+        val serverId = serverId()
+        if (serverId.isEmpty()) return emptyList()
+        val covers = SyncFiles.coversDir(context)
+        return store(context).items(serverId).map { KeptSong.of(it, covers) }
     }
 
     /**

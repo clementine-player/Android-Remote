@@ -4,6 +4,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import de.qspool.clementineremote.backend.database.DynamicSongQuery
+import de.qspool.clementineremote.ui.browse.BrowseLevel
+import de.qspool.clementineremote.ui.browse.ItemKind
+import de.qspool.clementineremote.ui.browse.SongBrowser
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -42,17 +45,18 @@ class LibraryGroupingTest {
         SQLiteDatabase.openOrCreateDatabase(database, null).use { db ->
             db.execSQL(
                 "CREATE TABLE songs (artist TEXT, albumartist TEXT, album TEXT, title TEXT, filename TEXT, " +
-                    "disc INTEGER, track INTEGER, effective_compilation INTEGER)",
+                    "disc INTEGER, track INTEGER, effective_compilation INTEGER, year INTEGER DEFAULT 1982, " +
+                    "genre TEXT DEFAULT 'Rock')",
             )
-            db.execSQL("INSERT INTO songs VALUES ('Blur', '', 'Parklife', 'Girls & Boys', 'file:///1', 1, 1, 0)")
-            db.execSQL("INSERT INTO songs VALUES ('David Bowie', 'Queen', 'Hot Space', 'Under Pressure', 'file:///2', 1, 11, 0)")
-            db.execSQL("INSERT INTO songs VALUES ('Queen', 'Queen', 'Hot Space', 'Staying Power', 'file:///3', 1, 1, 0)")
+            db.execSQL("INSERT INTO songs (artist, albumartist, album, title, filename, disc, track, effective_compilation) VALUES ('Blur', '', 'Parklife', 'Girls & Boys', 'file:///1', 1, 1, 0)")
+            db.execSQL("INSERT INTO songs (artist, albumartist, album, title, filename, disc, track, effective_compilation) VALUES ('David Bowie', 'Queen', 'Hot Space', 'Under Pressure', 'file:///2', 1, 11, 0)")
+            db.execSQL("INSERT INTO songs (artist, albumartist, album, title, filename, disc, track, effective_compilation) VALUES ('Queen', 'Queen', 'Hot Space', 'Staying Power', 'file:///3', 1, 1, 0)")
             // A compilation, with an album artist, that Clementine finds is one.
-            db.execSQL("INSERT INTO songs VALUES ('Blur', 'Various', 'Now 30', 'Country House', 'file:///4', 1, 1, 1)")
+            db.execSQL("INSERT INTO songs (artist, albumartist, album, title, filename, disc, track, effective_compilation) VALUES ('Blur', 'Various', 'Now 30', 'Country House', 'file:///4', 1, 1, 1)")
             // Songs whose tags Clementine took from their file names ("01 - Title.mp3"), so each has
             // an artist of its own, and Clementine finds their album is a compilation.
-            db.execSQL("INSERT INTO songs VALUES ('01', '', 'Powerage', 'Rock n Roll Damnation', 'file:///5', 1, 1, 1)")
-            db.execSQL("INSERT INTO songs VALUES ('02', '', 'Powerage', 'Down Payment Blues', 'file:///6', 1, 2, 1)")
+            db.execSQL("INSERT INTO songs (artist, albumartist, album, title, filename, disc, track, effective_compilation) VALUES ('01', '', 'Powerage', 'Rock n Roll Damnation', 'file:///5', 1, 1, 1)")
+            db.execSQL("INSERT INTO songs (artist, albumartist, album, title, filename, disc, track, effective_compilation) VALUES ('02', '', 'Powerage', 'Down Payment Blues', 'file:///6', 1, 2, 1)")
         }
     }
 
@@ -91,5 +95,53 @@ class LibraryGroupingTest {
         val fields = arrayOf("artist", "album", "title")
         assertEquals(listOf("Various artists", "Blur", "David Bowie", "Queen"), names(fields))
         assertEquals(listOf("Parklife"), names(fields, 1, "Blur"))
+    }
+
+    /** The artist [name] opened, with the library grouped by [fields]. */
+    private fun opened(fields: Array<String>, name: String): BrowseLevel {
+        this.fields = fields
+        val browser = SongBrowser { Query() }
+        return browser.level(browser.level(null).items.first { it.listTitle == name })
+    }
+
+    private fun BrowseLevel.headers() = sections.map { it.item.listTitle }
+
+    @Test
+    fun anArtistOpensToTheirSongsUnderAlbums() {
+        val level = opened(arrayOf("albumartist", "album", "title"), "Queen")
+        assertEquals(ItemKind.SONG, level.kind)
+        assertEquals(listOf("Hot Space"), level.headers())
+        assertEquals(listOf("Staying Power", "Under Pressure"), level.items.map { it.listTitle })
+        // Another artist's song on the album says whose it is.
+        assertEquals(listOf("", "David Bowie"), level.items.map { it.listSubtitle })
+        assertEquals(listOf(1, 11), level.items.map { it.track })
+    }
+
+    @Test
+    fun variousArtistsOpensToItsAlbums() {
+        val level = opened(arrayOf("albumartist", "album", "title"), "Various artists")
+        assertEquals(ItemKind.ALBUM, level.kind)
+        assertEquals(listOf("Now 30", "Powerage"), level.items.map { it.listTitle })
+        assertEquals(emptyList<String>(), level.headers())
+    }
+
+    @Test
+    fun anArtistOpensToTheirSongsUnderYears() {
+        val level = opened(arrayOf("artist", "year", "title"), "Queen")
+        assertEquals(listOf("1982"), level.headers())
+        assertEquals(listOf("Hot Space"), level.items.map { it.listSubtitle })
+    }
+
+    @Test
+    fun genresStillOpenToTheLevelBelow() {
+        val albums = opened(arrayOf("genre", "album", "title"), "Rock")
+        assertEquals(ItemKind.ALBUM, albums.kind)
+        assertEquals(emptyList<String>(), albums.headers())
+
+        val artists = opened(arrayOf("genre", "artist", "album", "title"), "Rock")
+        assertEquals(ItemKind.ARTIST, artists.kind)
+        val queen = SongBrowser { Query() }.level(artists.items.first { it.listTitle == "Queen" })
+        assertEquals(listOf("Hot Space"), queen.headers())
+        assertEquals(listOf("Staying Power"), queen.items.map { it.listTitle })
     }
 }

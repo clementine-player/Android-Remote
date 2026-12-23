@@ -326,7 +326,8 @@ public class StoreScreenshots {
         waitFor(By.text("Frédéric Chopin"), LIBRARY_TIMEOUT);
         screenshot("2_library");
         mDevice.findObject(By.text("Frédéric Chopin")).click();
-        waitFor(By.text("Nocturnes, Op. 9")).click();
+        // His songs, under their albums.
+        waitFor(By.text("Nocturnes, Op. 9"));
         waitFor(By.textStartsWith("Nocturne in"));
         screenshot("2_library_album");
 
@@ -364,9 +365,7 @@ public class StoreScreenshots {
         navigateTo("navLibrary");
         waitFor(By.textStartsWith("Nocturne in"));
         screenshot("dark_2_library_album");
-        // Up from the album's songs to Chopin's albums, then to the artists.
-        mDevice.pressBack();
-        waitFor(By.text("Nocturnes, Op. 9"));
+        // Up from Chopin's songs to the artists.
         mDevice.pressBack();
         waitFor(By.text("Frédéric Chopin"));
         SystemClock.sleep(SETTLE_MILLIS);

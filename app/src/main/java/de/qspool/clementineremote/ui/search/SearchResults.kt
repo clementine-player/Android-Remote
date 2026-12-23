@@ -45,6 +45,7 @@ import de.qspool.clementineremote.ui.browse.BrowseRow
 import de.qspool.clementineremote.ui.browse.BrowseSelectionBar
 import de.qspool.clementineremote.ui.browse.ItemKind
 import de.qspool.clementineremote.ui.browse.OpenedActions
+import de.qspool.clementineremote.ui.browse.toggle
 
 /** A section of search results. */
 enum class SearchSection(@StringRes val title: Int, val kind: ItemKind) {
@@ -307,13 +308,14 @@ private fun Page(
                 if (selected.isEmpty()) {
                     onOpen(item)
                 } else {
-                    selection = if (index in selection) selection - index else selection + index
+                    selection = selection.toggle(setOf(index))
                 }
             },
-            onToggle = { index -> selection = if (index in selection) selection - index else selection + index },
+            onToggle = { selection = selection.toggle(it) },
             onAdd = { item, action -> onAdd(listOf(item), action) },
             canPlayNext = canPlayNext,
             tag = "${tag}Results",
+            onDownload = onDownload?.let { download -> { download(listOf(it)) } },
         )
     }
 }

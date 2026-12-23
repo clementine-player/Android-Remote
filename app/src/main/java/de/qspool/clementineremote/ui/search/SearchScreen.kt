@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,7 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.AddAction
 import de.qspool.clementineremote.backend.database.SongSelectItem
-import de.qspool.clementineremote.ui.browse.MarkPlayingSong
+import de.qspool.clementineremote.ui.browse.LibraryLists
 
 /**
  * Search: a search bar that asks Clementine to search its library and internet services, and the
@@ -62,7 +63,7 @@ fun SearchScreen(viewModel: SearchViewModel) {
                 .show()
         }
     }
-    MarkPlayingSong {
+    LibraryLists {
         SearchContent(
             state,
             icon = viewModel.icon,
