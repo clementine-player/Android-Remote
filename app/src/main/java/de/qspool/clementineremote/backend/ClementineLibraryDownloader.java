@@ -177,6 +177,7 @@ public class ClementineLibraryDownloader extends
                 return new DownloaderResult(0, DownloadResult.CONNECTION_ERROR);
             }
 
+            long received = 0;
             while (!downloadFinished) {
                 // Check if the user canceled the process
                 if (isCancelled()) {
@@ -240,6 +241,13 @@ public class ClementineLibraryDownloader extends
                         fo = new FileOutputStream(f);
 
                         mTotalSize = chunk.getSize();
+                    }
+
+                    // No more than it said, which there was space for.
+                    received += chunk.getData().size();
+                    if (received > mTotalSize) {
+                        result = new DownloaderResult(0, DownloadResult.ERROR);
+                        break;
                     }
 
                     // Write chunk to sdcard
