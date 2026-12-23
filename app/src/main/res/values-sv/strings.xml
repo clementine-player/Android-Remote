@@ -357,7 +357,6 @@
         <item quantity="one">%d post</item>
         <item quantity="other">%d poster</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d låt har lagts till i den aktuella spellistan</item>
         <item quantity="other">%d låtar har lagts till i den aktuella spellistan</item>

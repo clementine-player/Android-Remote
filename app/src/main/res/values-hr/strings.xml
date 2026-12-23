@@ -196,7 +196,6 @@
         <item quantity="few">%d stavke</item>
         <item quantity="other">%d stavki</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d pjesma dodana na trenutni popis izvođenja</item>
         <item quantity="few">%d pjesme dodane na trenutni popis izvođenja</item>

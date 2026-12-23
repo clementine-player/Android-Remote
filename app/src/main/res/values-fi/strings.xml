@@ -336,7 +336,6 @@
         <item quantity="one">%d kohde</item>
         <item quantity="other">%d kohdetta</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d kappale lisätty nykyiselle soittolistalle</item>
         <item quantity="other">%d kappaletta lisätty nykyiselle soittolistalle</item>

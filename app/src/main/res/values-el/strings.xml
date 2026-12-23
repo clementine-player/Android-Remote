@@ -354,7 +354,6 @@
         <item quantity="one">%d στοιχείο</item>
         <item quantity="other">%d στοιχεία</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">Προστέθηκε %d τραγούδι στην τρέχουσα λίστα αναπαραγωγής</item>
         <item quantity="other">Προστέθηκαν %d τραγούδια στην τρέχουσα λίστα αναπαραγωγής</item>

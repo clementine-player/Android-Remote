@@ -199,7 +199,6 @@
         <item quantity="many">%d elementų</item>
         <item quantity="other">%d elementų</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d daina pridėta į esamą grojaraštį</item>
         <item quantity="few">%d dainos pridėtos į esamą grojaraštį</item>

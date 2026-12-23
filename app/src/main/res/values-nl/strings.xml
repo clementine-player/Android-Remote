@@ -190,7 +190,6 @@
         <item quantity="one">%d items</item>
         <item quantity="other">%d items</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d nummers toegevoegd aan huidige afspeellijst</item>
         <item quantity="other">%d nummers aan huidige afspeellijst toegevoegd</item>

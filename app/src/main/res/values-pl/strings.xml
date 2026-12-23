@@ -211,7 +211,6 @@
         <item quantity="many">%d elementów</item>
         <item quantity="other">%d elementów</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d utwór dodany do aktualnej listy odtwarzania</item>
         <item quantity="few">%d utwory dodane do aktualnej listy odtwarzania</item>

@@ -386,7 +386,6 @@
         <item quantity="many">%d объектов</item>
         <item quantity="other">%d объектов</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d песня добавлена в текущий плейлист</item>
         <item quantity="few">%d песни добавлены в текущий плейлист</item>
