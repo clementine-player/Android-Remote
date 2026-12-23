@@ -84,6 +84,9 @@ public class SharedPreferencesKeys {
 
     public final static String SP_KNOWN_IP = "known_ips";
 
+    /** Signs the actions saved in Tasker (PluginBundleManager). */
+    public final static String SP_TASKER_KEY = "tasker_key";
+
     /** Whether Clementine may play on this phone (remote streaming). */
     public final static String SP_RENDERER = "pref_renderer";
 

@@ -13,9 +13,22 @@
 package de.qspool.clementineremote.utils.bundle;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.util.Log;
+
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+import de.qspool.clementineremote.App;
+import de.qspool.clementineremote.SharedPreferencesKeys;
 
 /**
  * Class for managing the {@link com.twofortyfouram.locale.Intent#EXTRA_BUNDLE} for this plug-in.
@@ -38,6 +51,12 @@ public final class PluginBundleManager
      */
     public static final String BUNDLE_EXTRA_INT_VERSION_CODE =
             "de.qspool.clementineremote.extra.INT_VERSION_CODE"; //$NON-NLS-1$
+
+    /**
+     * Shows that the settings came from this app's Tasker screen, where the user chose them: any app
+     * can send the broadcast that runs an action. Actions saved before this was added have none.
+     */
+    public static final String BUNDLE_EXTRA_STRING_SIGNATURE = "de.qspool.clementineremote.extra.SIGNATURE"; //$NON-NLS-1$
 
     /**
      * Method to verify the content of the bundle are correct.
@@ -81,12 +100,13 @@ public final class PluginBundleManager
          * extras above so that the error message is more useful. (E.g. the caller will see what extras are
          * missing, rather than just a message that there is the wrong number).
          */
-        if (5 != bundle.keySet().size())
+        final int expectedKeys = bundle.containsKey(BUNDLE_EXTRA_STRING_SIGNATURE) ? 6 : 5;
+        if (expectedKeys != bundle.keySet().size())
         {
             if (Constants.IS_LOGGABLE)
             {
                 Log.e(Constants.LOG_TAG,
-                      String.format("bundle must contain 5 keys, but currently contains %d keys: %s", bundle.keySet().size(), bundle.keySet())); //$NON-NLS-1$
+                      String.format("bundle must contain %d keys, but currently contains %d keys: %s", expectedKeys, bundle.keySet().size(), bundle.keySet())); //$NON-NLS-1$
             }
             return false;
         }
@@ -113,8 +133,53 @@ public final class PluginBundleManager
         result.putString(BUNDLE_EXTRA_STRING_IP, ip);
         result.putInt(BUNDLE_EXTRA_INT_PORT, port);
         result.putInt(BUNDLE_EXTRA_INT_AUTH, authCode);
+        result.putString(BUNDLE_EXTRA_STRING_SIGNATURE, sign(type, ip, port, authCode));
 
         return result;
+    }
+
+    /**
+     * Whether the bundle's settings are ones {@link #generateBundle} made on this phone.
+     */
+    public static boolean isSigned(final Bundle bundle)
+    {
+        final String signature = bundle.getString(BUNDLE_EXTRA_STRING_SIGNATURE);
+        if (signature == null) {
+            return false;
+        }
+        final String expected = sign(bundle.getInt(BUNDLE_EXTRA_INT_TYPE),
+                bundle.getString(BUNDLE_EXTRA_STRING_IP), bundle.getInt(BUNDLE_EXTRA_INT_PORT),
+                bundle.getInt(BUNDLE_EXTRA_INT_AUTH));
+        return MessageDigest.isEqual(signature.getBytes(StandardCharsets.UTF_8),
+                expected.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String sign(final int type, final String ip, final int port, final int authCode)
+    {
+        try {
+            final Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(signingKey(), "HmacSHA256"));
+            final String settings = type + "\n" + port + "\n" + authCode + "\n" + ip;
+            return Base64.encodeToString(mac.doFinal(settings.getBytes(StandardCharsets.UTF_8)),
+                    Base64.NO_WRAP);
+        } catch (GeneralSecurityException e) {
+            // Every Android has HmacSHA256.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static synchronized byte[] signingKey()
+    {
+        final SharedPreferences prefs = App.getPreferences();
+        final String saved = prefs.getString(SharedPreferencesKeys.SP_TASKER_KEY, null);
+        if (saved != null) {
+            return Base64.decode(saved, Base64.NO_WRAP);
+        }
+        final byte[] key = new byte[32];
+        new SecureRandom().nextBytes(key);
+        prefs.edit().putString(SharedPreferencesKeys.SP_TASKER_KEY,
+                Base64.encodeToString(key, Base64.NO_WRAP)).apply();
+        return key;
     }
 
     /**

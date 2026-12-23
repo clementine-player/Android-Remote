@@ -58,11 +58,23 @@ enum class TaskerAction(val code: Int, @StringRes val label: Int) {
 class TaskerViewModel : ViewModel() {
     /** Whether it has been filled in, from the action edited or the last connection. */
     var filled = false
+        private set
 
     var action by mutableStateOf(TaskerAction.CONNECT)
     var host by mutableStateOf("")
     var port by mutableStateOf("")
     var authCode by mutableStateOf("")
+
+    private var filledWith: List<Any>? = null
+
+    /** Whether the user has changed anything since [markFilled]. */
+    val changed: Boolean get() = filledWith != listOf(action, host, port, authCode)
+
+    /** Notes that the form now has what it opens with. */
+    fun markFilled() {
+        filledWith = listOf(action, host, port, authCode)
+        filled = true
+    }
 
     /** Bumped when saving finds the host blank, to show why. */
     var hostErrors by mutableIntStateOf(0)
