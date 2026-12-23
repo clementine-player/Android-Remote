@@ -193,7 +193,6 @@
         <item quantity="many">%d éléments</item>
         <item quantity="other">%d éléments</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d titre ajouté à la liste de lecture en cours</item>
         <item quantity="many">%d titres ajoutés à la liste de lecture en cours</item>

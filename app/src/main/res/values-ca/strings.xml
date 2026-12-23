@@ -192,7 +192,6 @@
         <item quantity="one">%d element</item>
         <item quantity="other">%d elements</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d peça afegida a la llista actual</item>
         <item quantity="other">%d peces afegides a la llista actual</item>

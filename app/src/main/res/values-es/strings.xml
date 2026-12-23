@@ -332,7 +332,6 @@
         <item quantity="many">%d elementos</item>
         <item quantity="other">%d elementos</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">Se añadió %d canción a la lista</item>
         <item quantity="many">Se añadieron %d canciones a la lista</item>

@@ -199,7 +199,6 @@
         <item quantity="many">%d položiek</item>
         <item quantity="other">%d položiek</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d skladba pridaná do aktuálneho zoznamu skladieb</item>
         <item quantity="few">%d skladby pridané do aktuálneho zoznamu skladieb</item>

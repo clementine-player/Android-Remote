@@ -99,7 +99,6 @@
     <plurals name="number_items">
         <item quantity="other">%d 항목</item>
     </plurals>
-
     <string name="repeat_off">반복하지 않음</string>
     <string name="repeat_track">트랙 반복</string>
     <string name="repeat_album">앨범 반복</string>

@@ -190,7 +190,6 @@
         <item quantity="one">%d Element</item>
         <item quantity="other">%d Elemente</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d Lied wurde zur aktuellen Wiedergabeliste hinzugefügt</item>
         <item quantity="other">%d Lieder wurden zur aktuellen Wiedergabeliste hinzugefügt</item>

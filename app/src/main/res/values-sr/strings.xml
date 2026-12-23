@@ -193,7 +193,6 @@
         <item quantity="few">%d ставке</item>
         <item quantity="other">%d ставки</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d песма додата у текућу листу нумера</item>
         <item quantity="few">%d песме додате у текућу листу нумера</item>

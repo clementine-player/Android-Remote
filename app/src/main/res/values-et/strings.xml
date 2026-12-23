@@ -356,7 +356,6 @@
         <item quantity="one">%d objekt</item>
         <item quantity="other">%d objekti</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d lugu on lisatud praegusesse esitusloendisse</item>
         <item quantity="other">%d lugu on lisatud praegusesse esitusloendisse</item>

@@ -191,7 +191,6 @@
         <item quantity="one">%d elem</item>
         <item quantity="other">%d elem</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">%d szám hozzáadva a lejátszólistához</item>
         <item quantity="other">%d szám hozzáadva a lejátszólistához</item>

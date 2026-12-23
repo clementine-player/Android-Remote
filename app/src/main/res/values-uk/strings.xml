@@ -209,7 +209,6 @@
         <item quantity="many">%d записів</item>
         <item quantity="other">%d записів</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="one">До поточного списку відтворення додано %d композицію</item>
         <item quantity="few">До поточного списку відтворення додано %d композиції</item>

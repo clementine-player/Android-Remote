@@ -187,7 +187,6 @@
     <plurals name="number_items">
         <item quantity="other">%d アイテム</item>
     </plurals>
-
     <plurals name="songs_added">
         <item quantity="other">現在のプレイリストに %d 曲追加しました</item>
     </plurals>
