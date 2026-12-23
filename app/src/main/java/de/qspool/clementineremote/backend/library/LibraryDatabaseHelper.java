@@ -146,6 +146,14 @@ public class LibraryDatabaseHelper {
     public void optimizeTable(File file) {
         openDatabase(file, SQLiteDatabase.OPEN_READWRITE);
         try {
+            // Clementine's has none: one would run as songs are removed below.
+            try (Cursor triggers = db.rawQuery(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'trigger' LIMIT 1", null)) {
+                if (triggers.moveToFirst()) {
+                    throw new SQLiteException("Unexpected trigger in library database");
+                }
+            }
+
             // Remove unavailable songs
             db.execSQL("DELETE from SONGS where unavailable <> 0");
 
@@ -158,7 +166,10 @@ public class LibraryDatabaseHelper {
                             if (sb.length() != 0) {
                                 sb.append(", ");
                             }
-                            sb.append(c.getString(1));
+                            // Clementine sends the names, so quoted, or one could change
+                            // the statement.
+                            sb.append('"').append(c.getString(1).replace("\"", "\"\""))
+                                    .append('"');
                         } while (c.moveToNext());
                     }
                 } finally {
