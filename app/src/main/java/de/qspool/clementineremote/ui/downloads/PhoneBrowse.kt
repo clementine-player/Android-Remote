@@ -75,9 +75,9 @@ internal fun artists(songs: List<DownloadedSong>): List<String> = songs
     .distinct()
     .sortedWith(String.CASE_INSENSITIVE_ORDER)
 
-/** How many items an artist has on this phone, as the library counts them: albums, and songs on none. */
-private fun itemCount(artist: String, songs: List<DownloadedSong>, albums: List<PhoneAlbum>): Int =
-    albums.count { it.artist == artist } + songs.count { it.artist == artist && it.album.isEmpty() }
+/** How many songs an artist opens to: those on [albums], and those on none. */
+private fun songCount(artist: String, songs: List<DownloadedSong>, albums: List<PhoneAlbum>): Int =
+    albums.filter { it.artist == artist }.sumOf { it.songs.size } + songs.count { it.artist == artist && it.album.isEmpty() }
 
 /**
  * The top level of the songs on this phone, as the library's: its artists to open, then the songs
@@ -99,9 +99,9 @@ internal fun LazyListScope.phoneArtists(
     val albums = albums(songs)
     val artistNames = artists(songs)
     itemsIndexed(artistNames, key = { _, artist -> "artist/$artist" }) { index, artist ->
-        val count = itemCount(artist, songs, albums)
+        val count = songCount(artist, songs, albums)
         val ahead = artistNames.subList(index + 1, minOf(index + 1 + ARTIST_AHEAD, artistNames.size))
-        OpenRow(artist, ahead, pluralStringResource(R.plurals.number_items, count, count)) {
+        OpenRow(artist, ahead, pluralStringResource(R.plurals.queue_songs, count, count)) {
             onOpen(BrowsePage.Artist(artist))
         }
     }
@@ -134,7 +134,7 @@ internal fun PhoneBrowseContent(
                 val loose = songs.filter { it.artist == page.name && it.album.isEmpty() }
                 val sections = own + listOfNotNull(PhoneAlbum("", page.name, loose).takeIf { loose.isNotEmpty() })
                 val inOrder = sections.flatMap { it.songs }
-                Opened(page.name, inOrder.size, inOrder, onBack, onPlay, onShuffle)
+                Opened(page.name, inOrder, onBack, onPlay, onShuffle)
                 LazyColumn(Modifier.fillMaxSize().testTag("phoneBrowse")) {
                     var before = 0
                     for (album in sections) {
@@ -157,11 +157,10 @@ internal fun PhoneBrowseContent(
     }
 }
 
-/** The header of what's open, as the library's: its name, how many items, and Play and Shuffle. */
+/** The header of what's open, as the library's: its name, how many songs, and Play and Shuffle. */
 @Composable
 private fun Opened(
     title: String,
-    count: Int,
     songs: List<DownloadedSong>,
     onBack: () -> Unit,
     onPlay: (List<DownloadedSong>, Int) -> Unit,
@@ -183,7 +182,7 @@ private fun Opened(
                     modifier = Modifier.semantics { heading() }.testTag("phoneBrowseTitle"),
                 )
                 Text(
-                    pluralStringResource(R.plurals.number_items, count, count),
+                    pluralStringResource(R.plurals.queue_songs, songs.size, songs.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

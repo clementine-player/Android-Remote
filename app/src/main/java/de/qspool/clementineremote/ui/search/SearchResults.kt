@@ -299,7 +299,12 @@ private fun Page(
                             modifier = Modifier.semantics { heading() }.testTag("${tag}Title"),
                         )
                         Text(
-                            pluralStringResource(R.plurals.number_items, level.items.size, level.items.size),
+                            pluralStringResource(
+                                // A section's can be stations, or of several kinds.
+                                if (opened != null) level.kind.counted else R.plurals.number_items,
+                                level.items.size,
+                                level.items.size,
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -360,7 +365,7 @@ internal fun SearchItem.toSongSelectItem(
         }
         else -> when (section) {
             SearchSection.SONGS, SearchSection.OTHERS -> "$artist / ${album.ifEmpty { unknown }}"
-            SearchSection.ARTISTS -> resources.getQuantityString(R.plurals.search_number_albums, count ?: 0, count ?: 0)
+            SearchSection.ARTISTS -> resources.getQuantityString(R.plurals.queue_songs, count ?: 0, count ?: 0)
             SearchSection.ALBUMS -> artist
             SearchSection.STATIONS -> source
         }
