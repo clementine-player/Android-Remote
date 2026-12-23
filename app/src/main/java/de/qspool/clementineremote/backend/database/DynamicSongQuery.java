@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.qspool.clementineremote.R;
+import de.qspool.clementineremote.ui.browse.ItemKind;
 
 public abstract class DynamicSongQuery {
 
@@ -69,6 +70,37 @@ public abstract class DynamicSongQuery {
     /** The field the items of a level are grouped by, such as "artist"; "title" for songs. */
     public String getField(int level) {
         return mSelectedFields[level];
+    }
+
+    /** What the items of a level are. */
+    public ItemKind getKind(int level) {
+        if (level == mMaxLevels - 1) {
+            return ItemKind.SONG;
+        }
+        switch (mSelectedFields[level]) {
+            case "search_provider":
+                return ItemKind.SOURCE;
+            case "album":
+                return ItemKind.ALBUM;
+            case "genre":
+                return ItemKind.GENRE;
+            case "year":
+                return ItemKind.YEAR;
+            default:
+                return ItemKind.ARTIST;
+        }
+    }
+
+    /**
+     * Whether the item with this selection is an artist with a level between them and their songs,
+     * who opens to all their songs instead. Not Various artists, which holds every compilation:
+     * its albums have little to do with each other, and there can be very many.
+     */
+    public boolean opensToSongs(String[] selection) {
+        int level = selection.length - 1;
+        return level + 1 < mMaxLevels - 1
+                && getKind(level) == ItemKind.ARTIST
+                && !selection[level].equals(VARIOUS_ARTISTS);
     }
 
     public Cursor buildQuery(String fromTable) {
@@ -135,14 +167,20 @@ public abstract class DynamicSongQuery {
         return c1;
     }
 
-    private int countItems(String[] selection) {
+    /** How many items of {@code kind} are below {@code selection}: its songs, or the next level's. */
+    private int countItems(String[] selection, ItemKind kind) {
         int items = 0;
 
         StringBuilder query = new StringBuilder();
         query.append("SELECT ");
-        query.append(" COUNT(DISTINCT(");
-        query.append(getExpression(mSelectedFields[selection.length]));
-        query.append("))");
+        if (kind == ItemKind.SONG) {
+            // By row, as several songs can have the same title.
+            query.append(" COUNT(*)");
+        } else {
+            query.append(" COUNT(DISTINCT(");
+            query.append(getExpression(mSelectedFields[selection.length]));
+            query.append("))");
+        }
 
         query.append(" FROM ");
         query.append(getTable());
@@ -229,9 +267,10 @@ public abstract class DynamicSongQuery {
             // Clementine has 0 or -1 for songs without a number.
             item.setTrack(Math.max(0, c.getInt(mSelectedFields.length+4)));
         } else {
-            int count = countItems(item.getSelection());
+            ItemKind below = opensToSongs(selection) ? ItemKind.SONG : getKind(mLevel + 1);
+            int count = countItems(selection, below);
             item.setListSubtitle(
-                    mContext.getResources().getQuantityString(R.plurals.number_items,
+                    mContext.getResources().getQuantityString(below.getCounted(),
                             count, count));
         }
 

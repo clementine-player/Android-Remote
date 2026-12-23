@@ -53,7 +53,7 @@ class SearchSectionsTest {
     fun anArtistMatchedIsAnArtistWithItsAlbums() {
         val found = SearchSections.of("radiohead", okComputer)
         assertEquals(listOf("Radiohead"), found.artists.map { it.name })
-        assertEquals(2, found.artists.first().count)
+        assertEquals(3, found.artists.first().count)
         assertEquals(listOf("OK Computer", "Pablo Honey"), found.albums.map { it.name })
         assertEquals(2, found.albums.first().count)
         // Its songs are in it, not listed.

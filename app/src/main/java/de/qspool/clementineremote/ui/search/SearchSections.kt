@@ -165,13 +165,13 @@ data class SearchSections(
                 var grouped = false
                 matcher.quality(group)?.let { quality ->
                     val selection = song.selection.subList(0, level - 1)
-                    artists.getOrPut(selection) { Group(song, selection, ItemKind.ARTIST) }.add(quality, song.album)
+                    artists.getOrPut(selection) { Group(song, selection, ItemKind.ARTIST) }.add(quality)
                     grouped = true
                 }
                 if (!album.isEmpty && matcher.matchesAcross(listOf(album, group))) {
                     val selection = song.selection.subList(0, level)
                     albums.getOrPut(selection) { Group(song, selection, ItemKind.ALBUM) }
-                        .add(matcher.quality(album) ?: MatchQuality.SPREAD, song.url)
+                        .add(matcher.quality(album) ?: MatchQuality.SPREAD)
                     grouped = true
                 }
                 val quality = matcher.quality(title)
@@ -231,12 +231,10 @@ data class SearchSections(
             count = 0,
         )
         var quality = MatchQuality.SPREAD
-        private val below = mutableSetOf<String>()
 
-        fun add(quality: MatchQuality, value: String) {
+        fun add(quality: MatchQuality) {
             this.quality = maxOf(this.quality, quality)
-            below += value
-            item = item.copy(count = below.size)
+            item = item.copy(count = (item.count ?: 0) + 1)
         }
     }
 }

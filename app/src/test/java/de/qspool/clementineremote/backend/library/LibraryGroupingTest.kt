@@ -106,6 +106,46 @@ class LibraryGroupingTest {
 
     private fun BrowseLevel.headers() = sections.map { it.item.listTitle }
 
+    /** The second lines of the items under [name] (the top level for null), by their names. */
+    private fun counts(vararg fields: String, name: String? = null): Map<String, String> {
+        val level = if (name != null) opened(arrayOf(*fields), name) else {
+            this.fields = arrayOf(*fields)
+            SongBrowser { Query() }.level(null)
+        }
+        return level.items.associate { it.listTitle to it.listSubtitle }
+    }
+
+    @Test
+    fun countsWhatEachItemOpensTo() {
+        val albumArtists = mapOf("Various artists" to "2 albums", "Blur" to "1 song", "Queen" to "2 songs")
+        assertEquals(albumArtists, counts("albumartist", "album", "title"))
+        assertEquals(
+            mapOf("Now 30" to "1 song", "Powerage" to "2 songs"),
+            counts("albumartist", "album", "title", name = "Various artists"),
+        )
+
+        val artists = mapOf("Blur" to "1 song", "David Bowie" to "1 song", "Queen" to "1 song")
+        assertEquals(artists + ("Various artists" to "2 albums"), counts("artist", "album", "title"))
+        assertEquals(artists + ("Various artists" to "1 year"), counts("artist", "year", "title"))
+        assertEquals(artists + ("Various artists" to "3 songs"), counts("artist", "title"))
+
+        assertEquals(mapOf("Rock" to "4 albums"), counts("genre", "album", "title"))
+        assertEquals(mapOf("Rock" to "4 artists"), counts("genre", "artist", "album", "title"))
+        assertEquals(
+            artists + ("Various artists" to "2 albums"),
+            counts("genre", "artist", "album", "title", name = "Rock"),
+        )
+    }
+
+    @Test
+    fun countsSongsWithTheSameTitle() {
+        SQLiteDatabase.openDatabase(database.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("INSERT INTO songs (artist, albumartist, album, title, filename, disc, track, effective_compilation) VALUES ('Blur', '', 'Live', 'Girls & Boys', 'file:///7', 1, 1, 0)")
+        }
+        assertEquals("2 songs", counts("artist", "album", "title")["Blur"])
+        assertEquals("2 songs", counts("artist", "title")["Blur"])
+    }
+
     @Test
     fun anArtistOpensToTheirSongsUnderAlbums() {
         val level = opened(arrayOf("albumartist", "album", "title"), "Queen")

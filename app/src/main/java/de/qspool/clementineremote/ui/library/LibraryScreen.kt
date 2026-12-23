@@ -465,7 +465,7 @@ private fun Opened(
                     modifier = Modifier.semantics { heading() }.testTag("libraryTitle"),
                 )
                 Text(
-                    pluralStringResource(R.plurals.number_items, shown.items.size, shown.items.size),
+                    pluralStringResource(shown.kind.counted, shown.items.size, shown.items.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
