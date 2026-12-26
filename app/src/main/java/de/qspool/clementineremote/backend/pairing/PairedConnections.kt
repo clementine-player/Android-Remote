@@ -38,6 +38,7 @@ object PairedConnections {
         if (!BuildConfig.TESTING_FEATURES || context == null || socket !is PskSocket) return
         val store = PairingStore(context)
         val pairing = store.pairingAt(host, port) ?: return
+        socket.usedKey?.let { store.connectedWithKey(pairing.serverId, it) }
         if (!pairing.shouldRekeyOver(socket.negotiatedGroup)) return
         if (!rekeying.add(pairing.serverId)) return
         thread(name = "Rekey", isDaemon = true) {

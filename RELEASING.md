@@ -196,7 +196,11 @@ Closed or open testing and production go through review, which needs the *App co
 section of Play Console completed:
 
 - **Privacy policy:** link to [PRIVACY.md](PRIVACY.md).
-- **Data safety:** no data collected or shared.
+- **Data safety:** *Device or other IDs*, collected for *App functionality*, encrypted in transit,
+  not shared, and optional for the user: the address Google's push service gives the app, so that
+  Clementine can wake it (see *Pushes* in PRIVACY.md). Nothing else is collected or shared. This
+  has to be there before a build with pushes reaches closed or open testing, as every development
+  build does.
 - **Foreground services:** the service uses the `connectedDevice` type to stay connected to
   Clementine while music plays, and `mediaPlayback` while Clementine plays on the phone; Play
   asks for a description and a short video of each.

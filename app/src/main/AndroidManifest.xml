@@ -112,6 +112,15 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+        <!-- Hears of pushes from Clementine, through UnifiedPush. Only in builds with testing features,
+             as what they're for. -->
+        <service android:name=".backend.push.UnifiedPushService"
+                 android:enabled="@bool/testing_features"
+                 android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
         <receiver android:name=".backend.receivers.ClementinePhoneStateCheck"
                   android:exported="true">
             <intent-filter>

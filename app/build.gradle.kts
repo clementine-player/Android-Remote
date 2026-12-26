@@ -191,6 +191,17 @@ protobuf {
     }
 }
 
+// UnifiedPush decrypts pushes with Tink, and asks for its build for servers, which brings the full
+// protobuf library. That has the same classes as the lite one here. The Android build has its own
+// copy inside, under other names.
+configurations.configureEach {
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("com.google.crypto.tink:tink"))
+            .using(module(libs.tink.android.get().toString()))
+            .because("the server build of Tink clashes with protobuf-javalite")
+    }
+}
+
 dependencies {
     implementation(libs.media3.session)
     // Plays what Clementine streams, when this phone is its speaker.
@@ -204,6 +215,11 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.cpp)
+    // Pushes from Clementine, which wake the phone for changes to what's kept on it. They come
+    // through a UnifiedPush app if there's one on the phone, and otherwise, only in the Google Play
+    // build, through Google's service.
+    implementation(libs.unifiedpush.connector)
+    "playImplementation"(libs.unifiedpush.fcm)
     constraints {
         // Nothing here uses fragments, but camera-view depends on a 2019 release of them, which
         // Google Play reports as outdated. Ask for a current one instead.

@@ -334,7 +334,7 @@
     <string name="pref_background_sync">Update kept music in the background</string>
     <!-- Under the switch above. "Every time I connect" is the choice in the Keep on this phone
          sheet. -->
-    <string name="pref_background_sync_summary">While the phone is charging, on a network Download over allows, music set to Every time I connect is updated from the last Clementine you connected to, if it\'s on.</string>
+    <string name="pref_background_sync_summary">While the phone is charging, on a network Download over allows, music set to Every time I connect is updated from the last Clementine you connected to, if it\'s on. Changes made to it in Clementine come sooner, charging or not.</string>
     <string name="pref_dl_dir">Set download folder</string>
     <string name="pref_dl_volume">Save downloads to</string>
     <string name="pref_dl_volume_unavailable">Not available. Choose where to save downloads.</string>
@@ -549,6 +549,9 @@
     <string name="sync_keeping">Keeping %s on this phone</string>
     <!-- Something kept on the phone, while Clementine makes the list of its songs. -->
     <string name="sync_preparing">Preparing…</string>
+    <!-- The title of a notification, while the phone asks Clementine for changes someone made there
+         to what's kept on the phone. -->
+    <string name="sync_getting_changes">Getting changes from Clementine…</string>
     <!-- Something kept on the phone, while its songs download from Clementine: how many have, of
          how many there are to download, such as "Downloading 12 of 140 songs…". -->
     <plurals name="sync_downloading">

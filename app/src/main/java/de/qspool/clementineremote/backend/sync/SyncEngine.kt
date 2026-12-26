@@ -11,6 +11,8 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Requ
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.AudioFormat
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEdit
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEditResult
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncItem
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncManifestState
 import java.io.File
@@ -52,6 +54,19 @@ interface SyncConnection {
 
     /** Tells Clementine what the phone keeps, if it takes REPORT_SYNC_STATE. Doesn't wait. */
     fun reportState(state: RequestReportSyncState) {}
+
+    /**
+     * Whether the changes made in Clementine to the phone's rules arrive here ([edits]). It sends
+     * them once it's told what the phone keeps. Not on the app's own connection, where [Syncer]
+     * hears them itself.
+     */
+    val bringsEdits: Boolean get() = false
+
+    /** The next changes to arrive, waiting up to [timeoutMs] for some; empty if none have. */
+    suspend fun edits(timeoutMs: Long): List<SyncEdit> = emptyList()
+
+    /** Tells Clementine what became of the changes, with one of [results] for each. */
+    fun answerEdits(results: List<SyncEditResult>) {}
 }
 
 /** What a sync did for each rule, by rule id. */

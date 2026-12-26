@@ -18,6 +18,7 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Resp
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncEdits
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ServerFeature
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SmartPlaylist
+import de.qspool.clementineremote.backend.push.Pushes
 import de.qspool.clementineremote.backend.streaming.ThisRenderer
 import de.qspool.clementineremote.backend.player.MySong
 import java.io.File
@@ -362,6 +363,13 @@ object RemoteRepository {
                     reportsState = ServerFeature.SERVER_FEATURE_SYNC_STATE in info.featuresList,
                     takesEdits = ServerFeature.SERVER_FEATURE_SYNC_EDITS in info.featuresList,
                 )
+                // Over this phone's own pairing, which Clementine keeps where to push to with.
+                if (encrypted) {
+                    Pushes.connected(App.getApp(), info) {
+                        // Only while the connection is still to that Clementine.
+                        if (_syncing.value.serverId == info.serverId) send(it)
+                    }
+                }
                 PhonePlaylist.shared.connected()
                 _smartPlaylists.value = emptyList()
                 if (ServerFeature.SERVER_FEATURE_SMART_PLAYLISTS in info.featuresList) {

@@ -14,6 +14,7 @@ import de.qspool.clementineremote.backend.Clementine
 import de.qspool.clementineremote.backend.downloader.DownloadNetwork
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseClementineInfo
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ServerFeature
+import de.qspool.clementineremote.backend.push.Pushes
 import java.util.concurrent.TimeUnit
 
 /**
@@ -21,7 +22,8 @@ import java.util.concurrent.TimeUnit
  * on: [SyncWorker] runs every 6 hours or so, when Android sees fit for work that can wait. That's
  * while the phone is charging, idle, with battery and storage to spare, and on a network Download
  * over allows, so mostly overnight on home Wi-Fi. It syncs the rules for the last Clementine that
- * synced, at its last address.
+ * synced, at its last address. The same setting lets Clementine wake the phone when what's kept is
+ * changed there ([PushWorker]).
  */
 object BackgroundSync {
 
@@ -37,6 +39,7 @@ object BackgroundSync {
     // Held here: SharedPreferences keeps only a weak reference to its listeners.
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key in SETTINGS) schedule(App.getApp())
+        if (key == SharedPreferencesKeys.SP_BACKGROUND_SYNC) Pushes.settingChanged(App.getApp())
     }
 
     /** The last Clementine that synced, where it was. */

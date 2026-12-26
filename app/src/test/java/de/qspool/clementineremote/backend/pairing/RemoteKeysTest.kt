@@ -56,6 +56,10 @@ class RemoteKeysTest {
             hex("c6eeb6899162a061234a4705de119d6e145107acc48d93998c4bcc6e9db3d46e"),
             RemoteKeys.identityKey(secret),
         )
+        assertArrayEquals(
+            hex("17a9699cce139a386243938d8c2e2d4bd78bfa1c5c42f13c36a7af4fe4922c61"),
+            RemoteKeys.pushKey(secret),
+        )
         assertEquals(
             "d1:ICEiIyQlJicoKSorLC0uLw.sxak4TIoD-Ytp_6yfOlpZw",
             RemoteKeys.deviceIdentity(secret, bytes(32, 16)),

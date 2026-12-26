@@ -5,15 +5,21 @@ import androidx.core.content.edit
 import androidx.work.NetworkType
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.downloader.DownloadNetwork
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ClientSyncFeature
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Message
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ReasonDisconnect
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestReportSyncState
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseClementineInfo
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseDisconnect
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncEdits
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ServerFeature
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEdit
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEditResult
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncSourceKind
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,6 +34,8 @@ import java.io.DataOutputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** When a background sync may run, which Clementine it syncs with, and its own connection to it. */
@@ -37,6 +45,7 @@ class BackgroundSyncTest {
     private val preferences = RuntimeEnvironment.getApplication()
         .getSharedPreferences("background-sync-test", Context.MODE_PRIVATE)
     private var server: ServerSocket? = null
+    private val answered = LinkedBlockingQueue<List<String>>()
 
     @After
     fun tearDown() {
@@ -137,6 +146,19 @@ class BackgroundSyncTest {
                             ResponseSyncManifest.newBuilder().setSourceId(message.requestSyncManifest.sourceId)
                         )
                     )
+                    MsgType.REPORT_SYNC_STATE -> {
+                        assertEquals(
+                            listOf(ClientSyncFeature.CLIENT_SYNC_FEATURE_EDITS),
+                            message.requestReportSyncState.featuresList,
+                        )
+                        send(
+                            Message.newBuilder().setType(MsgType.SYNC_EDITS).setResponseSyncEdits(
+                                ResponseSyncEdits.newBuilder().addEdits(SyncEdit.newBuilder().setEditId("edit-1"))
+                            )
+                        )
+                    }
+                    MsgType.REPORT_SYNC_EDITS_RESULT ->
+                        answered.put(message.requestReportSyncEditsResult.resultsList.map { it.editId })
                     MsgType.DISCONNECT -> return
                     else -> {}
                 }
@@ -160,6 +182,40 @@ class BackgroundSyncTest {
             val manifest = sync.manifest(RequestSyncManifest.newBuilder().setSourceId("playlist/1").build())
             assertEquals("playlist/1", manifest.sourceId)
         }
+    }
+
+    @Test
+    fun takesTheChangesWaitingInClementine() {
+        clementine(
+            Message.newBuilder().setType(MsgType.INFO).setResponseClementineInfo(
+                ResponseClementineInfo.newBuilder().setServerId(SERVER)
+                    .addFeatures(ServerFeature.SERVER_FEATURE_SYNC)
+                    .addFeatures(ServerFeature.SERVER_FEATURE_SYNC_STATE)
+                    .addFeatures(ServerFeature.SERVER_FEATURE_SYNC_EDITS)
+            )
+        )
+        BackgroundConnection.open("127.0.0.1", server!!.localPort, 12345, timeoutMs = 5000)!!.use {
+            val sync = it.syncConnection()
+            assertTrue(sync.bringsEdits)
+            sync.reportState(RequestReportSyncState.getDefaultInstance())
+            val edits = runBlocking { sync.edits(timeoutMs = 5000) }
+            assertEquals(listOf("edit-1"), edits.map(SyncEdit::getEditId))
+            assertEquals(emptyList<SyncEdit>(), runBlocking { sync.edits(timeoutMs = 0) })
+            sync.answerEdits(listOf(SyncEditResult.newBuilder().setEditId("edit-1").build()))
+            assertEquals(listOf("edit-1"), answered.poll(5, TimeUnit.SECONDS))
+        }
+    }
+
+    @Test
+    fun triesTheLastAddressFirst() {
+        val known = listOf("10.0.0.2" to 5500, "zem.local" to 5500, "10.0.0.2" to 5501)
+        assertEquals(
+            listOf("zem.local" to 5500, "10.0.0.2" to 5500, "10.0.0.2" to 5501),
+            PushWorker.addressesToTry(known, " Zem.local " to 5500),
+        )
+        // Another Clementine was last.
+        assertEquals(known, PushWorker.addressesToTry(known, "10.0.0.9" to 5500))
+        assertEquals(known, PushWorker.addressesToTry(known, null))
     }
 
     @Test

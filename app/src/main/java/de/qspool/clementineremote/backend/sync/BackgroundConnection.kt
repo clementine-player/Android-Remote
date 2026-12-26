@@ -8,8 +8,10 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgT
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseClementineInfo
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ServerFeature
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEdit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -19,25 +21,36 @@ import kotlin.concurrent.thread
 
 /**
  * A connection of a background sync's own to a Clementine, while the app isn't connected: it
- * asks for manifests over it and nothing more, and leaves the app's connection, its player and
+ * asks for manifests over it, and takes the changes Clementine makes to what's kept, and leaves the app's connection, its player and
  * its notifications alone. [info] is what Clementine said it is when it connected.
  */
 internal class BackgroundConnection private constructor(
     private val connection: Connection,
     val info: ResponseClementineInfo,
     private val manifests: MutableSharedFlow<ResponseSyncManifest>,
+    private val edits: Channel<List<SyncEdit>>,
     private val disconnected: MutableStateFlow<Boolean>,
 ) : Closeable {
+
+    /** Whether it's encrypted, as with a paired Clementine. */
+    val isEncrypted: Boolean get() = connection.isEncrypted
+
+    /** Sends [message], or drops it once disconnected. */
+    fun send(message: ClementineMessage) {
+        connection.sendRequest(message)
+    }
 
     /** For [SyncEngine]: songs come from Clementine's HTTP server, on the same address. */
     fun syncConnection(): SyncConnection = ClementineSyncConnection(
         info.serverId,
-        { connection.sendRequest(it) },
+        ::send,
         manifests,
         connection::getServerAddress,
         isConnected = { !disconnected.value && connection.isConnected },
         disconnected = disconnected,
         reportsState = { ServerFeature.SERVER_FEATURE_SYNC_STATE in info.featuresList },
+        takesEdits = { ServerFeature.SERVER_FEATURE_SYNC_EDITS in info.featuresList },
+        incomingEdits = edits,
     )
 
     override fun close() {
@@ -76,6 +89,7 @@ internal class BackgroundConnection private constructor(
             val manifests = MutableSharedFlow<ResponseSyncManifest>(
                 extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST,
             )
+            val edits = Channel<List<SyncEdit>>(Channel.UNLIMITED)
             val info = CompletableDeferred<ResponseClementineInfo?>()
             // Shared with ClementineSyncConnection so manifest waits fail at once if the socket drops.
             val disconnected = MutableStateFlow(false)
@@ -91,12 +105,14 @@ internal class BackgroundConnection private constructor(
                     when (message.messageType) {
                         MsgType.INFO -> info.complete(message.message.responseClementineInfo)
                         MsgType.SYNC_MANIFEST -> manifests.tryEmit(message.message.responseSyncManifest)
+                        MsgType.SYNC_EDITS -> edits.trySend(message.message.responseSyncEdits.editsList)
                         // Such as for a wrong code.
                         MsgType.DISCONNECT -> break
                         else -> {}
                     }
                 }
                 disconnected.value = true
+                edits.close()
                 connection.close()
                 info.complete(null)
             }
@@ -106,7 +122,7 @@ internal class BackgroundConnection private constructor(
                 connection.close()
                 return null
             }
-            return BackgroundConnection(connection, answer, manifests, disconnected)
+            return BackgroundConnection(connection, answer, manifests, edits, disconnected)
         }
     }
 }

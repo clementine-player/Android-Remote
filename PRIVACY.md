@@ -1,13 +1,21 @@
 # Privacy policy
 
 Clementine Remote controls the Clementine music player over your local network. It has no
-analytics, advertising or tracking, and it doesn't send anything to us.
+analytics, advertising or tracking, and it doesn't send anything to us. The one service it uses
+beyond your Clementine is the push service described below, which you can turn off.
 
-- **Local network.** The app only connects to the Clementine you choose, found on your local
-  network or by its address.
+- **Local network.** The app connects to the Clementine you choose, found on your local network or
+  by its address.
 - **Background updates.** While the phone is charging, the app connects to the last Clementine
   you used to update the music you keep on the phone. You can turn this off in Settings, with
   *Update kept music in the background*.
+- **Pushes.** With the same setting on, a Clementine you've paired with can wake the app when you
+  change there what the phone keeps. That goes through a push service: the UnifiedPush app you
+  have on the phone, if there is one, or otherwise Google's, in the version from Google Play. The
+  service gives the app an address, which the app gives to that Clementine, and Clementine sends
+  its pushes straight there. Only the phone can read what a push says, which is just that there's
+  something to collect: it says nothing about your music. Google's service gives the app an
+  identifier of its own for this, and knows when pushes come. Turning the setting off ends it.
 - **Storage.** The app keeps the address of your Clementine and its settings on your device.
   Songs you download from Clementine are saved in the download folder you choose, which is the
   app's own Music folder unless you change it.
@@ -26,6 +34,7 @@ analytics, advertising or tracking, and it doesn't send anything to us.
   code it was running and the device's model and Android version, but nothing that identifies
   you.
 
-Nothing else leaves your device except the commands and requests sent to your own Clementine.
+Apart from that, nothing leaves your device except the commands and requests sent to your own
+Clementine.
 
 Questions: open an issue at https://github.com/clementine-player/Android-Remote/issues

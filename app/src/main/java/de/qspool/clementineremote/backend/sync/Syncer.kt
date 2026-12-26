@@ -52,8 +52,8 @@ data class SyncProgress(val done: Int, val total: Int)
 /**
  * Syncs the rules for the connected Clementine while the app is connected to it: once when it
  * connects, and when asked ([syncNow]), such as after a rule is made ([keep]) or removed
- * ([remove]), over the networks Download over allows. [SyncWorker] syncs in the background, over a
- * connection of its own ([syncInBackground]).
+ * ([remove]), over the networks Download over allows. [SyncWorker] and [PushWorker] sync in the
+ * background, over a connection of their own ([syncInBackground]).
  */
 object Syncer {
 
@@ -241,18 +241,7 @@ object Syncer {
     private suspend fun applyEdits(edits: List<SyncEdit>) {
         val syncing = RemoteRepository.syncing.value
         if (!syncing.supported || !syncing.takesEdits || edits.isEmpty()) return
-        val applied = try {
-            storeMutex.withLock {
-                val applied = applySyncEdits(store(context), syncing.serverId, edits, System.currentTimeMillis())
-                applied.removed.forEach(::forgetRemovedLocked)
-                readKept()
-                applied
-            }
-        } catch (e: RuntimeException) {
-            // The store failing: unanswered, Clementine sends them again next time.
-            Log.w(TAG, "Couldn't apply changes from Clementine", e)
-            return
-        }
+        val applied = applyToStore(syncing.serverId, edits) ?: return
         RemoteRepository.send(ClementineMessage(ClementineSyncConnection.syncEditsResultMessage(applied.results)))
         drainPendingCleanupWhenIdle()
         // When a sync is running, or one is about to, it reports once it's done.
@@ -260,13 +249,34 @@ object Syncer {
         if (applied.needsSync) syncNow()
     }
 
+    /**
+     * Applies changes to the rules for [serverId] made there, for the answer to it. Null if the
+     * store fails: unanswered, Clementine sends them again next time.
+     */
+    private suspend fun applyToStore(serverId: String, edits: List<SyncEdit>): AppliedEdits? = try {
+        storeMutex.withLock {
+            val applied = applySyncEdits(store(context), serverId, edits, System.currentTimeMillis())
+            applied.removed.forEach(::forgetRemovedLocked)
+            readKept()
+            applied
+        }
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "Couldn't apply changes from Clementine", e)
+        null
+    }
+
+    /** What the phone keeps for [serverId], for REPORT_SYNC_STATE. */
+    private suspend fun currentState(serverId: String): RequestReportSyncState {
+        val free = DownloadManager.getInstance(context).createStorage()?.freeSpace() ?: -1L
+        return storeMutex.withLock { syncState(store(context), serverId, free) }
+    }
+
     /** Tells the Clementine connected what the phone keeps, if it takes REPORT_SYNC_STATE. */
     private fun reportState() {
         scope.launch {
             val syncing = RemoteRepository.syncing.value
             if (!syncing.supported || !syncing.reportsState) return@launch
-            val free = DownloadManager.getInstance(context).createStorage()?.freeSpace() ?: -1L
-            val state = storeMutex.withLock { syncState(store(context), syncing.serverId, free) }
+            val state = currentState(syncing.serverId)
             RemoteRepository.send(
                 ClementineMessage(ClementineSyncConnection.syncStateMessage(state, syncing.takesEdits))
             )
@@ -351,18 +361,30 @@ object Syncer {
         }
     }
 
+    /** Waits for the sync that's running, if one is. */
+    suspend fun awaitIdle() {
+        synchronized(this) { job }?.join()
+    }
+
     /**
      * Syncs over [connection], a background sync's own connection, unless a sync is running
-     * already, and returns whether it did. Once [stopped] says so, it downloads nothing more. A
-     * sync asked for meanwhile, such as by the app connecting, runs after it.
+     * already, and returns whether it did. Before that, it takes the changes to the rules made in
+     * Clementine that arrive there, waiting up to [waitForEditsMs] for them. Without [downloads],
+     * that's all it does. Once [stopped] says so, it downloads nothing more. A sync asked for
+     * meanwhile, such as by the app connecting, runs after it.
      */
-    suspend fun syncInBackground(connection: SyncConnection, stopped: () -> Boolean): Boolean {
+    suspend fun syncInBackground(
+        connection: SyncConnection,
+        waitForEditsMs: Long = 0,
+        downloads: Boolean = true,
+        stopped: () -> Boolean,
+    ): Boolean {
         val started = synchronized(this) {
             if (job?.isActive == true) return false
             again = false
             scope.launch {
                 syncMutex.withLock {
-                    runOnce(connection, stopped)
+                    runOnceTakingEdits(connection, waitForEditsMs, downloads, stopped)
                     drainPendingCleanupLocked()
                 }
                 drainPendingCleanupWhenIdle()
@@ -377,15 +399,47 @@ object Syncer {
         return true
     }
 
-    private suspend fun runOnce(connection: SyncConnection, stopped: () -> Boolean = { false }) {
+    /**
+     * Takes the changes waiting in the Clementine at [connection], then syncs with it if
+     * [downloads], and again for any changes that arrive meanwhile. Holding [syncMutex].
+     */
+    private suspend fun runOnceTakingEdits(
+        connection: SyncConnection, waitForEditsMs: Long, downloads: Boolean, stopped: () -> Boolean,
+    ) {
+        if (!connection.bringsEdits) {
+            if (downloads) runOnce(connection, stopped)
+            return
+        }
+        // Clementine answers this with the changes waiting, if there are any.
+        connection.reportState(currentState(connection.serverId))
+        var edits = connection.edits(waitForEditsMs)
+        var syncs = downloads
+        do {
+            if (edits.isNotEmpty()) {
+                applyToStore(connection.serverId, edits)?.let {
+                    connection.answerEdits(it.results)
+                    drainPendingCleanupLocked()
+                    syncs = downloads && (syncs || it.needsSync)
+                }
+            }
+            // A sync reports what's kept once it's done.
+            val reported = syncs && runOnce(connection, stopped)
+            if (!reported && edits.isNotEmpty()) connection.reportState(currentState(connection.serverId))
+            syncs = false
+            edits = connection.edits(timeoutMs = 0)
+        } while (edits.isNotEmpty() && !stopped())
+    }
+
+    /** Syncs once, and returns whether it could start, and so told Clementine what's kept now. */
+    private suspend fun runOnce(connection: SyncConnection, stopped: () -> Boolean = { false }): Boolean {
         if (!DownloadNetwork.chosen(App.getPreferences()).allowsCurrentNetwork(context)) {
             _status.update { it.copy(networkNotAllowed = true) }
-            return
+            return false
         }
         val storage = DownloadManager.getInstance(context).createStorage()
         if (storage == null) {
             _status.update { it.copy(unavailable = true) }
-            return
+            return false
         }
         val runCancelled = Collections.newSetFromMap(ConcurrentHashMap<Pair<Long, String>, Boolean>())
         storeMutex.withLock {
@@ -458,6 +512,7 @@ object Syncer {
             // What the sync changed, for Clementine to show.
             state?.let(connection::reportState)
         }
+        return true
     }
 
     private const val TAG = "Syncer"
