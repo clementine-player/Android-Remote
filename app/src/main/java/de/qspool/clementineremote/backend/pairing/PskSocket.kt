@@ -43,6 +43,11 @@ class PskSocket(private val psk: () -> Psk) : Socket() {
     var negotiatedGroup = 0
         private set
 
+    /** The key the handshake used, or null before it. */
+    @Volatile
+    var usedKey: ByteArray? = null
+        private set
+
     override fun connect(endpoint: SocketAddress, timeout: Int) {
         super.connect(endpoint, timeout)
         val previousTimeout = soTimeout
@@ -95,6 +100,7 @@ class PskSocket(private val psk: () -> Psk) : Socket() {
         val tls = TlsClientProtocol(super.getInputStream(), super.getOutputStream())
         tls.connect(client)
         negotiatedGroup = context?.securityParametersConnection?.negotiatedGroup ?: 0
+        usedKey = psk.key
         protocol = tls
     }
 

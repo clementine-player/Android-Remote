@@ -8,12 +8,14 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Requ
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestReportSyncState
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEdit
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEditResult
 import de.qspool.clementineremote.backend.streaming.Renderer
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -22,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -47,15 +50,28 @@ class ClementineSyncConnection(
     private val reportsState: () -> Boolean = { false },
     /**
      * Whether to tell Clementine the phone takes changes to its rules (SERVER_FEATURE_SYNC_EDITS).
-     * Only the app's own connection applies them.
      */
     private val takesEdits: () -> Boolean = { false },
+    /** Those changes as they arrive, or null when [Syncer] hears them itself, on the app's own connection. */
+    private val incomingEdits: ReceiveChannel<List<SyncEdit>>? = null,
 ) : SyncConnection {
 
     override fun reportState(state: RequestReportSyncState) {
         if (!reportsState() || !isConnected()) return
         send(ClementineMessage(syncStateMessage(state, takesEdits())))
     }
+
+    override val bringsEdits: Boolean get() = incomingEdits != null && reportsState() && takesEdits()
+
+    override suspend fun edits(timeoutMs: Long): List<SyncEdit> {
+        val incoming = incomingEdits ?: return emptyList()
+        return incoming.tryReceive().getOrNull()
+            // Closed when the connection is, which ends the wait.
+            ?: withTimeoutOrNull(timeoutMs) { incoming.receiveCatching().getOrNull() }
+            ?: emptyList()
+    }
+
+    override fun answerEdits(results: List<SyncEditResult>) = send(ClementineMessage(syncEditsResultMessage(results)))
 
     override fun manifest(request: RequestSyncManifest): ResponseSyncManifest = runBlocking {
         // Fail fast when already offline instead of blocking MANIFEST_TIMEOUT_MS per rule.

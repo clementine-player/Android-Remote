@@ -115,4 +115,54 @@ class PairingStoreTest {
         assertFalse(store.putRekeyed(rekeyed, old))
         assertEquals("CCCCCCCCCCCCCCCCCCCCCC", store.get("zem")!!.deviceId)
     }
+
+    @Test
+    fun takesEachPushOnceAndInOrder() {
+        val store = PairingStore(context)
+        assertFalse(store.takePush("zem", 1))
+        store.put(Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", secret, PskSocket.X25519))
+        assertEquals(0, store.lastPushCount("zem"))
+        assertTrue(store.takePush("zem", 5))
+        assertFalse(store.takePush("zem", 5))
+        assertFalse(store.takePush("zem", 4))
+        assertEquals(5, PairingStore(context).lastPushCount("zem"))
+
+        // Clementine starts counting again when the phone pairs again.
+        store.put(Pairing("zem", "CCCCCCCCCCCCCCCCCCCCCC", secret, PskSocket.X25519))
+        assertEquals(0, store.lastPushCount("zem"))
+    }
+
+    @Test
+    fun keepsTheSecretBeforeARekeyUntilTheNewOneIsUsed() {
+        val store = PairingStore(context)
+        val old = Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", secret, PskSocket.X25519)
+        store.put(old)
+        store.takePush("zem", 5)
+        val rekeyed = Pairing("zem", "AAAAAAAAAAAAAAAAAAAAAA", ByteArray(32) { 9 }, PskSocket.X25519MLKEM768)
+        store.putRekeyed(rekeyed, old)
+
+        fun secrets() = store.pushSecrets("zem").map { it.toList() }
+        assertEquals(listOf(rekeyed.secret.toList(), secret.toList()), secrets())
+        // The count carries on, and taking a push leaves both secrets.
+        assertEquals(5, store.lastPushCount("zem"))
+        assertTrue(store.takePush("zem", 6))
+        assertEquals(2, secrets().size)
+
+        // The new secret never reached Clementine, so the phone may still connect with the old one.
+        store.connectedWithKey("zem", RemoteKeys.devicePsk(secret))
+        assertEquals(2, secrets().size)
+        store.connectedWithKey("zem", RemoteKeys.devicePsk(rekeyed.secret))
+        assertEquals(listOf(rekeyed.secret.toList()), secrets())
+        assertEquals(6, store.lastPushCount("zem"))
+    }
+
+    @Test
+    fun knowsEveryAddressAServerAnsweredAt() {
+        val store = PairingStore(context)
+        store.rememberAddress("zem", "192.168.1.20", 5500)
+        store.rememberAddress("zem", "fd00::20", 5501)
+        store.rememberAddress("marvin", "192.168.1.30", 5500)
+        assertEquals(setOf("192.168.1.20" to 5500, "fd00::20" to 5501), store.addressesOf("zem").toSet())
+        assertEquals(emptyList<Pair<String, Int>>(), store.addressesOf("someone-else"))
+    }
 }

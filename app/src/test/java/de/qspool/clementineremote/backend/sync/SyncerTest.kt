@@ -3,12 +3,17 @@ package de.qspool.clementineremote.backend.sync
 import androidx.core.content.edit
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.SharedPreferencesKeys
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestReportSyncState
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSyncManifest
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SongMetadata
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncDelivery
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEdit
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEditKind
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEditResult
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncItem
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncManifestState
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncRuleState
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncSourceKind
 import java.io.ByteArrayInputStream
 import java.io.InputStream
@@ -193,6 +198,68 @@ class SyncerTest {
         assertTrue(ranSecond)
         assertEquals(RuleResult.Synced(1, 1, 0), Syncer.status.value.results[reKeptId])
         assertEquals(listOf("song-a"), store.ruleItems(reKeptId).map { it.itemKey })
+    }
+
+    /** A background connection that brings each of [arriving] in turn, and writes down what it's told. */
+    private inner class EditingConnection(vararg arriving: List<SyncEdit>) : SyncConnection {
+        override val serverId = SERVER
+        override val bringsEdits = true
+        private val arriving = ArrayDeque(arriving.toList())
+        val log = ArrayList<String>()
+
+        override fun reportState(state: RequestReportSyncState) {
+            log += "keeps ${state.rulesList.map { it.sourceId }}"
+        }
+
+        override suspend fun edits(timeoutMs: Long): List<SyncEdit> = arriving.removeFirstOrNull().orEmpty()
+
+        override fun answerEdits(results: List<SyncEditResult>) {
+            log += "answers ${results.map { it.editId to it.outcome.name.removePrefix("SYNC_EDIT_OUTCOME_") }}"
+        }
+
+        override fun manifest(request: RequestSyncManifest): ResponseSyncManifest {
+            log += "syncs ${request.sourceId}"
+            return ResponseSyncManifest.newBuilder()
+                .setSourceId(request.sourceId)
+                .setState(SyncManifestState.SYNC_MANIFEST_STATE_READY)
+                .addItems(item("song-${request.sourceId}"))
+                .build()
+        }
+
+        override fun open(path: String): InputStream = ByteArrayInputStream(byteArrayOf(1, 2, 3, 4))
+    }
+
+    private fun adding(editId: String, sourceId: String): SyncEdit = SyncEdit.newBuilder()
+        .setEditId(editId)
+        .setKind(SyncEditKind.SYNC_EDIT_KIND_ADD_RULE)
+        .setRule(
+            SyncRuleState.newBuilder().setSourceId(sourceId).setTitle("Mix")
+                .setKind(SyncSourceKind.SYNC_SOURCE_KIND_PLAYLIST)
+        )
+        .build()
+
+    @Test
+    fun aBackgroundSyncTakesTheChangesFirstAndThoseThatArriveMeanwhile() {
+        val connection = EditingConnection(
+            listOf(adding("test-edit-1", "playlist/one")), listOf(adding("test-edit-2", "playlist/two")))
+        assertTrue(runBlocking { Syncer.syncInBackground(connection) { false } })
+        assertEquals(
+            listOf(
+                "keeps []",
+                "answers [(test-edit-1, APPLIED)]", "syncs playlist/one", "keeps [playlist/one]",
+                "answers [(test-edit-2, APPLIED)]", "syncs playlist/one", "syncs playlist/two",
+                "keeps [playlist/one, playlist/two]",
+            ),
+            connection.log,
+        )
+    }
+
+    @Test
+    fun changesAreTakenWithoutDownloadingWhereDownloadOverSaysNo() {
+        val connection = EditingConnection(listOf(adding("test-edit-3", "playlist/one")))
+        assertTrue(runBlocking { Syncer.syncInBackground(connection, downloads = false) { false } })
+        assertEquals(
+            listOf("keeps []", "answers [(test-edit-3, APPLIED)]", "keeps [playlist/one]"), connection.log)
     }
 
     private companion object {

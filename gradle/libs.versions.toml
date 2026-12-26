@@ -22,6 +22,9 @@ bouncycastle = "1.87"
 camerax = "1.6.2"
 fragment = "1.9.2"
 zxingCpp = "3.2.2"
+unifiedpush = "3.3.6"
+unifiedpushFcm = "3.1.0"
+tink = "1.24.0"
 
 [libraries]
 bouncycastle-tls = { module = "org.bouncycastle:bctls-jdk18on", version.ref = "bouncycastle" }
@@ -31,6 +34,10 @@ androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "
 androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 # Reads QR codes: zxing-cpp, Apache 2.0, with no Google Play services, so it works on F-Droid too.
 zxing-cpp = { module = "io.github.zxing-cpp:android", version.ref = "zxingCpp" }
+# Pushes: from the user's UnifiedPush app, or on Google Play builds also from Google's service.
+unifiedpush-connector = { module = "org.unifiedpush.android:connector", version.ref = "unifiedpush" }
+unifiedpush-fcm = { module = "org.unifiedpush.android:embedded-fcm-distributor", version.ref = "unifiedpushFcm" }
+tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }

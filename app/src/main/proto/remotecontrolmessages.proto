@@ -127,6 +127,8 @@ enum MsgType {
   REPORT_SYNC_STATE = 383;
   // Behind SERVER_FEATURE_SYNC_EDITS.
   REPORT_SYNC_EDITS_RESULT = 384;
+  // Behind SERVER_FEATURE_PUSH.
+  REPORT_PUSH_REGISTRATION = 385;
   // Server -> client
   SYNC_SOURCES = 390;
   SYNC_MANIFEST = 391;
@@ -299,6 +301,12 @@ message ResponseClementineInfo {
   // Stable per install (a UUID), so a client can tell this Clementine from
   // another, and find it again when its address changes.
   optional string server_id = 7;
+  // The keys this server can sign Web Push messages to this client with, one
+  // for each algorithm, best first. The client gives its push service the first
+  // that they both support as the VAPID key, and says which in its
+  // WebPushSubscription. Each client gets its own keys.
+  // Sent with SERVER_FEATURE_PUSH.
+  repeated PushSigningKey push_signing_keys = 8;
 }
 
 // The current song played
@@ -594,6 +602,10 @@ enum ServerFeature {
   SERVER_FEATURE_COVERS = 10;
   // The server answers REQUEST_ARTIST_IMAGES.
   SERVER_FEATURE_ARTIST_IMAGES = 11;
+  // The server keeps what a client reports with REPORT_PUSH_REGISTRATION, to
+  // wake it with a push when there's something for it. Only over TLS with a
+  // device identity, as SERVER_FEATURE_SYNC.
+  SERVER_FEATURE_PUSH = 12;
 }
 
 // Optional abilities of a renderer, beyond decoding its formats.
@@ -1286,6 +1298,89 @@ message ResponseReportPlays {
   optional int32 accepted = 1;
 }
 
+// Waking a paired client. See "Waking a phone" in docs/remote-protocol.md.
+
+// Who delivers a client's pushes.
+enum PushService {
+  PUSH_SERVICE_UNSPECIFIED = 0;
+  // Apple's, for builds from the App Store and TestFlight.
+  PUSH_SERVICE_APNS_PRODUCTION = 1;
+  // Apple's, for builds run from Xcode.
+  PUSH_SERVICE_APNS_SANDBOX = 2;
+  // Any that takes Web Push (RFC 8030), such as Google's or a UnifiedPush
+  // distributor's.
+  PUSH_SERVICE_WEB_PUSH = 3;
+}
+
+// How a Web Push message is signed, to say which server sent it.
+enum PushSignatureAlgorithm {
+  PUSH_SIGNATURE_ALGORITHM_UNSPECIFIED = 0;
+  // VAPID as in RFC 8292: ECDSA on P-256 with SHA-256. The public key is an
+  // uncompressed point (65 bytes).
+  PUSH_SIGNATURE_ALGORITHM_ES256 = 1;
+}
+
+// How a Web Push message is encrypted to its subscription.
+enum PushEncryptionAlgorithm {
+  PUSH_ENCRYPTION_ALGORITHM_UNSPECIFIED = 0;
+  // RFC 8291: ECDH on P-256, then AES-128-GCM. The public key is an
+  // uncompressed point (65 bytes), and the authentication secret 16 bytes.
+  PUSH_ENCRYPTION_ALGORITHM_P256_AES128GCM = 1;
+}
+
+// A key the server signs Web Push messages with. A client skips one whose
+// algorithm it doesn't know.
+message PushSigningKey {
+  optional PushSignatureAlgorithm algorithm = 1;
+  // In the form the algorithm says.
+  optional bytes public_key = 2;
+}
+
+// A client's subscription with its Web Push service.
+message WebPushSubscription {
+  // An https URL.
+  optional string endpoint = 1;
+  // What to encrypt messages to it with.
+  optional PushEncryptionAlgorithm encryption_algorithm = 2;
+  optional bytes public_key = 3;
+  optional bytes auth_secret = 4;
+  // Which of the server's push_signing_keys it was made with. The push service
+  // only takes messages signed with that one.
+  optional PushSignatureAlgorithm signature_algorithm = 5;
+}
+
+// Where to send this client's pushes, replacing what it reported before.
+// Without a service, or what that service needs below, it takes no more pushes.
+// There's no reply.
+message RequestReportPushRegistration {
+  optional PushService service = 1;
+  // For APNs: the device token, as it gave it to the app.
+  optional bytes token = 2;
+  // For Web Push. One with an algorithm the server doesn't know isn't kept.
+  optional WebPushSubscription web_push = 3;
+  // The highest count of a nudge from this server that the client has taken.
+  // The server's next is higher, even if its settings went back to an older
+  // copy.
+  optional uint64 last_count = 6;
+}
+
+// Why the client was woken.
+enum PushReason {
+  PUSH_REASON_UNSPECIFIED = 0;
+  // SYNC_EDITS are waiting for it.
+  PUSH_REASON_SYNC_EDITS = 1;
+}
+
+// What a push carries, sealed so that only the client can read it. It has no
+// library or sync data: the client connects to get that.
+message PushNudge {
+  // Goes up with each push to this client, which ignores one that isn't higher
+  // than the last. Always 8 bytes, so that the size of a push says nothing.
+  optional fixed64 count = 1;
+  // One a client doesn't know still wakes it.
+  optional PushReason reason = 2;
+}
+
 // Pairing. See "Encryption" in docs/remote-protocol.md.
 
 enum ClientPlatform {
@@ -1409,7 +1504,7 @@ message ResponseArtistImage {
 
 // The message itself
 message Message {
-  optional int32 version = 1 [default = 27];
+  optional int32 version = 1 [default = 29];
   optional MsgType type = 2
       [default = UNKNOWN];  // What data is in the message?
 
@@ -1493,4 +1588,7 @@ message Message {
   // Artist images
   optional RequestArtistImages request_artist_images = 91;
   optional ResponseArtistImage response_artist_image = 92;
+
+  // Pushes
+  optional RequestReportPushRegistration request_report_push_registration = 93;
 }

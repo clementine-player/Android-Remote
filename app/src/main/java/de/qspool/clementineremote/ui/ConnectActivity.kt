@@ -74,6 +74,7 @@ import de.qspool.clementineremote.backend.pairing.RemoteKeys
 import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ReasonDisconnect
+import de.qspool.clementineremote.backend.push.Pushes
 import de.qspool.clementineremote.ui.connect.ConnectActions
 import de.qspool.clementineremote.ui.connect.ConnectDialog
 import de.qspool.clementineremote.ui.connect.ConnectScreen
@@ -799,6 +800,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         val port = port()
         val pairing = pairingStore.pairingAt(host, port) ?: return
         pairingStore.forget(pairing.serverId)
+        Pushes.forget(this, pairing.serverId)
         state.showDialog(ConnectDialog.Removed(host, port, nameOf(host)))
     }
 

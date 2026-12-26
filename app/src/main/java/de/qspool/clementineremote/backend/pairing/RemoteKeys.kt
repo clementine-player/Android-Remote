@@ -31,6 +31,7 @@ object RemoteKeys {
     private const val LINK_SALT = "clementine-remote-pairing-link-v1"
     private const val DEVICE_PSK_SALT = "clementine-remote-device-psk-v1"
     private const val IDENTITY_KEY_SALT = "clementine-remote-device-identity-v1"
+    private const val PUSH_SALT = "clementine-remote-device-push-v1"
     private const val ZEROCONF_SALT = "clementine-remote-zeroconf-v1"
     private const val ZEROCONF_TAG_SIZE = 12
 
@@ -63,6 +64,9 @@ object RemoteKeys {
 
     /** The key that a device identity's tag is made with. */
     fun identityKey(secret: ByteArray): ByteArray = hkdf(IDENTITY_KEY_SALT.toByteArray(), secret, KEY_SIZE)
+
+    /** The key that a push from Clementine to this phone is sealed with: see [PushNudges]. */
+    fun pushKey(secret: ByteArray): ByteArray = hkdf(PUSH_SALT.toByteArray(), secret, KEY_SIZE)
 
     /** The first [IDENTITY_PART_SIZE] bytes of HMAC-SHA256([identityKey], [nonce]). */
     fun identityTag(identityKey: ByteArray, nonce: ByteArray): ByteArray =

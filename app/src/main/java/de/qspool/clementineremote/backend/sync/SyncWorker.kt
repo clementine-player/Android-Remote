@@ -6,6 +6,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.backend.downloader.DownloadNetwork
+import de.qspool.clementineremote.backend.push.Pushes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -44,6 +45,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
                 Log.i(TAG, "Another Clementine, or one that doesn't sync, is at ${last.host}")
                 return
             }
+            if (it.isEncrypted) Pushes.register(applicationContext, it.info, it::send)
             Syncer.syncInBackground(it.syncConnection(), stopped = { isStopped })
         }
     }
