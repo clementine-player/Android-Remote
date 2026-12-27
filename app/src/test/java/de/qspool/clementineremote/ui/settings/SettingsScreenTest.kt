@@ -23,6 +23,8 @@ import de.qspool.clementineremote.App
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.downloader.DownloadVolume
 import de.qspool.clementineremote.backend.downloader.MediaStoreDownloadStorage
+import de.qspool.clementineremote.backend.push.PushServiceChoice
+import de.qspool.clementineremote.backend.push.PushServiceState
 import de.qspool.clementineremote.ui.theme.ClementineTheme
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -54,6 +56,8 @@ class SettingsScreenTest {
     /** The storage volumes offered. */
     private val volumes = mutableStateOf(emptyList<DownloadVolume>())
 
+    private val pushServices = mutableStateOf<PushServiceState?>(null)
+
     private val phone = DownloadVolume(MediaStore.VOLUME_EXTERNAL_PRIMARY, "Internal shared storage")
 
     private val sdCard = DownloadVolume("1234-abcd", "SanDisk SD card")
@@ -75,7 +79,7 @@ class SettingsScreenTest {
             ClementineTheme(dynamicColor = false) {
                 // Folders are read in line, so the dialog's lists are there once it's idle.
                 CompositionLocalProvider(LocalFolderDispatcher provides Dispatchers.Unconfined) {
-                    SettingsScreen(rememberPreferenceStore(preferences), actions, volumes.value) { "/music" }
+                    SettingsScreen(rememberPreferenceStore(preferences), actions, volumes.value, pushServices.value) { "/music" }
                 }
             }
         }
@@ -175,6 +179,32 @@ class SettingsScreenTest {
         volumes.value = listOf(phone)
         row(SharedPreferencesKeys.SP_DOWNLOAD_VOLUME)
         compose.onNodeWithText("Not available. Choose where to save downloads.").assertExists()
+    }
+
+    @Test
+    fun aPushServiceCanBeChosenWhenThereAreSeveral() {
+        val ntfy = PushServiceChoice("io.heckel.ntfy", "ntfy")
+        val google = PushServiceChoice("de.qspool.clementineremote", "Google")
+        pushServices.value = PushServiceState(listOf(google), google.packageName, insecure = false)
+        compose.waitForIdle()
+        compose.onAllNodesWithTag(SharedPreferencesKeys.SP_PUSH_SERVICE).assertCountEquals(0)
+
+        pushServices.value = PushServiceState(listOf(google, ntfy), ntfy.packageName, insecure = false)
+        row(SharedPreferencesKeys.SP_PUSH_SERVICE).performClick()
+        compose.onNodeWithTag("${SharedPreferencesKeys.SP_PUSH_SERVICE}_${google.packageName}").performClick()
+        assertEquals(google.packageName, preferences.getString(SharedPreferencesKeys.SP_PUSH_SERVICE, null))
+
+        // Nothing wakes the phone with the setting above it off.
+        row(SharedPreferencesKeys.SP_BACKGROUND_SYNC).performClick()
+        compose.onAllNodesWithTag(SharedPreferencesKeys.SP_PUSH_SERVICE).assertCountEquals(0)
+    }
+
+    @Test
+    fun aPushServiceClementineCantUseSaysSo() {
+        val ntfy = PushServiceChoice("io.heckel.ntfy", "ntfy")
+        pushServices.value = PushServiceState(listOf(ntfy), ntfy.packageName, insecure = true)
+        row(SharedPreferencesKeys.SP_PUSH_SERVICE)
+        compose.onNodeWithText("ntfy uses a server without https", substring = true).assertExists()
     }
 
     @Test

@@ -10,12 +10,13 @@ beyond your Clementine is the push service described below, which you can turn o
   you used to update the music you keep on the phone. You can turn this off in Settings, with
   *Update kept music in the background*.
 - **Pushes.** With the same setting on, a Clementine you've paired with can wake the app when you
-  change there what the phone keeps. That goes through a push service: the UnifiedPush app you
-  have on the phone, if there is one, or otherwise Google's, in the version from Google Play. The
-  service gives the app an address, which the app gives to that Clementine, and Clementine sends
-  its pushes straight there. Only the phone can read what a push says, which is just that there's
-  something to collect: it says nothing about your music. Google's service gives the app an
-  identifier of its own for this, and knows when pushes come. Turning the setting off ends it.
+  change there what the phone keeps. That goes through a push service: a UnifiedPush app, if you
+  have one on the phone, or otherwise Google's, in the version from Google Play. With more than one
+  of these on the phone, you can choose which in Settings, with *Push service*. The service gives
+  the app an address, which the app gives to that Clementine, and Clementine sends its pushes
+  straight there. Only the phone can read what a push says, which is just that there's something to
+  collect: it says nothing about your music. Google's service gives the app an identifier of its own
+  for this, and knows when pushes come. Turning the setting off ends it.
 - **Storage.** The app keeps the address of your Clementine and its settings on your device.
   Songs you download from Clementine are saved in the download folder you choose, which is the
   app's own Music folder unless you change it.

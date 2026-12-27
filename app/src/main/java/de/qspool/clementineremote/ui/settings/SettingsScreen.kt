@@ -44,6 +44,7 @@ import de.qspool.clementineremote.backend.downloader.DownloadNetwork
 import de.qspool.clementineremote.backend.downloader.DownloadVolume
 import de.qspool.clementineremote.backend.downloader.MediaStoreDownloadStorage
 import de.qspool.clementineremote.backend.library.LibraryQuery
+import de.qspool.clementineremote.backend.push.PushServiceState
 import de.qspool.clementineremote.ui.hints.Hints
 import kotlinx.coroutines.withContext
 
@@ -62,6 +63,8 @@ internal fun SettingsScreen(
     actions: SettingsActions,
     /** The storage volumes downloads can go to, on Android 10 and later. */
     downloadVolumes: List<DownloadVolume> = emptyList(),
+    /** What can deliver Clementine's pushes, once that's known. */
+    pushServices: PushServiceState? = null,
     defaultDownloadDir: () -> String,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -86,7 +89,7 @@ internal fun SettingsScreen(
         ) {
             PlayerSettings(store)
             LibrarySettings(store)
-            DownloadSettings(store, downloadVolumes, defaultDownloadDir)
+            DownloadSettings(store, downloadVolumes, pushServices, defaultDownloadDir)
             ConnectionSettings(store)
             AdvancedSettings(store)
             AboutSettings(actions)
@@ -148,7 +151,12 @@ private fun LibrarySettings(store: PreferenceStore) {
 }
 
 @Composable
-private fun DownloadSettings(store: PreferenceStore, downloadVolumes: List<DownloadVolume>, defaultDownloadDir: () -> String) {
+private fun DownloadSettings(
+    store: PreferenceStore,
+    downloadVolumes: List<DownloadVolume>,
+    pushServices: PushServiceState?,
+    defaultDownloadDir: () -> String,
+) {
     SettingsHeading(stringResource(R.string.pref_cat_downloads))
     val networks = DownloadNetwork.entries
     StringChoiceSetting(
@@ -157,10 +165,11 @@ private fun DownloadSettings(store: PreferenceStore, downloadVolumes: List<Downl
         networks.map { stringResource(it.label) }, networks.map { it.value },
     )
     if (BuildConfig.TESTING_FEATURES) {
-        booleanSetting(
+        val backgroundSync = booleanSetting(
             store, SharedPreferencesKeys.SP_BACKGROUND_SYNC, true, R.string.pref_background_sync,
             R.string.pref_background_sync_summary,
         )
+        if (backgroundSync && pushServices?.worthShowing == true) PushServiceSetting(store, pushServices)
     }
     // Android 10 and later save songs to the shared Music collection.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -211,6 +220,23 @@ private fun DownloadSettings(store: PreferenceStore, downloadVolumes: List<Downl
         store, SharedPreferencesKeys.SP_DOWNLOAD_PLAYLIST_CRT_ALBUM_DIR, true, R.string.pref_dl_pl_album_dir_title,
         R.string.pref_dl_pl_album_dir_summary, enabled = artistDir,
     )
+}
+
+/**
+ * Which app, or Google, wakes this phone for changes made in Clementine. Only offered when there's a
+ * choice, or when Clementine can't use the address the one in use gave.
+ */
+@Composable
+private fun PushServiceSetting(store: PreferenceStore, services: PushServiceState) {
+    val current = services.current.orEmpty()
+    val name = services.choices.firstOrNull { it.packageName == current }?.name ?: current
+    ChoiceSetting(
+        stringResource(R.string.pref_push_service),
+        stringResource(
+            if (services.insecure) R.string.pref_push_service_insecure else R.string.pref_push_service_summary, name),
+        SharedPreferencesKeys.SP_PUSH_SERVICE,
+        services.choices.map { it.name }, services.choices.map { it.packageName }, current,
+    ) { store.set(SharedPreferencesKeys.SP_PUSH_SERVICE, it) }
 }
 
 /**

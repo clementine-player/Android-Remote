@@ -86,6 +86,7 @@ class PushRegistrar(
         }
         if (subscriptions.get(serverId) == subscription) return
         if (subscription.toProto() == null) {
+            // Settings says so too, for one that's over plain http.
             Log.w(TAG, "The push service gave an endpoint Clementine can't use")
         }
         subscriptions.put(serverId, subscription)
@@ -103,6 +104,16 @@ class PushRegistrar(
     fun settingChanged() {
         if (!enabled()) subscriptions.serverIds().forEach(::forget)
         connected?.let { register(it.info, it.send) }
+    }
+
+    /** Another push service was chosen: every subscription is asked for again, from that one. */
+    fun serviceChanged() {
+        if (!enabled()) return
+        for (serverId in subscriptions.serverIds()) {
+            val key = subscriptions.signingKey(serverId) ?: continue
+            subscriptions.renew(serverId)
+            provider.subscribe(serverId, key)
+        }
     }
 
     /** Takes no more pushes from [serverId], as when the phone is no longer paired with it. */
