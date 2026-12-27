@@ -264,6 +264,11 @@
     <string name="pref_volume_inc_title">Шаг изменения громкости</string>
     <string name="pref_volume_inc_summary">Текущий шаг изменения громкости: %s</string>
 
+    <!-- A choice under When I tap a song: plays the song and the ones after it. The same in the iOS app. -->
+    <string name="pref_song_tap_phone">Играть отсюда</string>
+    <!-- The name of the playlist the app creates in Clementine, which songs tapped on the phone play from. -->
+    <string name="phone_playlist_name">Телефон</string>
+
     <string name="pref_library_sorting_title">Сортировка</string>
     <string name="pref_library_sorting_summary">Фонотека отсортирована по %1$s.</string>
     <!-- Choices are separate strings, not a string-array: Transifex leaves an array's untranslated
@@ -317,9 +322,6 @@
     <!-- A switch, under Download over: lets the phone update what's kept on it from Clementine by
          itself. -->
     <string name="pref_background_sync">Обновлять сохранённую музыку в фоновом режиме</string>
-    <!-- Under the switch above. "Every time I connect" is the choice in the Keep on this phone
-         sheet. -->
-    <string name="pref_background_sync_summary">Пока телефон заряжается, в сети, разрешённой в настройке «Загрузка», музыка, для которой выбрано «При каждом подключении», обновляется из последнего Clementine, к которому вы подключались, если он включён.</string>
     <string name="pref_dl_dir">Задать папку для скачиваний</string>
     <string name="pref_dl_volume">Сохранять скачивания в</string>
     <string name="pref_dl_volume_unavailable">Недоступно. Выберите, куда сохранять скачивания.</string>
@@ -596,4 +598,40 @@
     <!-- Button: plays, on the phone, the songs of something kept on it, in random order. -->
     <string name="sync_shuffle">Перемешать</string>
 
+    <!-- Button on the connect screen: opens the camera, in the app, to scan Clementine's pairing code. -->
+    <string name="pairing_scan_code">Сканировать код</string>
+    <!-- Title of the screen showing the camera, to scan Clementine's pairing code. -->
+    <string name="pairing_scanner_title">Сканировать код Clementine</string>
+    <!-- Button on the connect screen: pair with the Clementine at the address typed in, by typing the words it shows. -->
+    <string name="pairing_type_words">Типы слов</string>
+    <!-- Button: pair with Clementine. -->
+    <string name="pairing_pair">Сопряжение</string>
+    <!-- Button: pair again, replacing this device's pairing. -->
+    <string name="pairing_replace">Заменить</string>
+    <!-- Title of the sheet where the pairing words are typed. %1$s is the computer's name or address. -->
+    <string name="pairing_words_title">Сопряжено с %1$s</string>
+    <!-- Heading over the eight boxes the pairing words are typed into. -->
+    <string name="pairing_code_label">Код сопряжения</string>
+    <!-- For screen readers: one of the eight boxes the pairing words are typed into. %1$d is its number, from 1 to 8. -->
+    <string name="pairing_word_box">Слово %1$d</string>
+    <!-- Shown while pairing with Clementine. -->
+    <string name="pairing_in_progress">Сопряжение с Clementine</string>
+    <!-- Pairing didn't work: the words or the code were wrong, or used already. -->
+    <string name="pairing_code_not_taken">Clementine не принял этот код. Проверьте слова или покажите новый код в его настройках сетевого удалённого управления: каждый код действует один раз и в течение 10 минут.</string>
+    <!-- Pairing didn't work: Clementine refused, as when its code has expired. -->
+    <string name="pairing_refused">Clementine отказался выполнить сопряжение. Покажите новый код в его настройках сетевого удалённого управления и повторите попытку.</string>
+    <!-- Pairing didn't work: a different Clementine answered than the one whose code was scanned. -->
+    <string name="pairing_other_server">Ответил другой Clementine, поэтому ничего не было сопряжено. Отсканируйте код снова, при этом устройство должно быть в той же сети Wi-Fi, что и компьютер, на котором показан код.</string>
+    <!-- Title of the message shown when what answered at a paired Clementine's address couldn't prove it's that Clementine. %1$s is the computer's name or address. -->
+    <string name="pairing_identity_changed_title">Идентификация %1$s изменилась</string>
+    <!-- Title of the message shown when Clementine says this device was removed from its paired devices. %1$s is the computer's name or address. -->
+    <string name="pairing_removed_title">Удалено из %1$s</string>
+    <!-- Button: pair this device with Clementine again. -->
+    <string name="pairing_pair_again">Повторное сопряжение</string>
+    <!-- Title of the sheet where the pairing words are typed, when this device was paired with that Clementine before. %1$s is the computer's name or address. -->
+    <string name="pairing_again_title">Повторное сопряжение с %1$s</string>
+    <!-- Shown with a padlock on the connection sheet when the connection to Clementine is encrypted. -->
+    <string name="encryption_encrypted">Шифровано</string>
+    <!-- Shown with an open padlock on the connection sheet when the connection to Clementine isn't encrypted. -->
+    <string name="encryption_not_encrypted">Не шифровано</string>
     </resources>
