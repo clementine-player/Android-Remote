@@ -335,6 +335,14 @@
     <!-- Under the switch above. "Every time I connect" is the choice in the Keep on this phone
          sheet. -->
     <string name="pref_background_sync_summary">While the phone is charging, on a network Download over allows, music set to Every time I connect is updated from the last Clementine you connected to, if it\'s on. Changes made to it in Clementine come sooner, charging or not.</string>
+    <!-- A setting, under the switch above: which app on the phone, or Google, wakes this phone when
+         what it keeps is changed in Clementine. Its choices are the names of those apps. -->
+    <string name="pref_push_service">Push service</string>
+    <!-- Under Push service. The placeholder is the name of an app, such as ntfy, or Google. -->
+    <string name="pref_push_service_summary">%1$s tells this phone when what it keeps is changed in Clementine.</string>
+    <!-- Under Push service, in place of the line above. The placeholder is the name of an app, such
+         as ntfy. "https" is the start of a secure web address. -->
+    <string name="pref_push_service_insecure">%1$s uses a server without https, so Clementine won\'t send anything through it. Changes made in Clementine wait until this phone connects.</string>
     <string name="pref_dl_dir">Set download folder</string>
     <string name="pref_dl_volume">Save downloads to</string>
     <string name="pref_dl_volume_unavailable">Not available. Choose where to save downloads.</string>

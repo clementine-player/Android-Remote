@@ -37,10 +37,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.net.toUri
 import de.qspool.clementineremote.App
+import de.qspool.clementineremote.BuildConfig
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.downloader.DownloadVolume
 import de.qspool.clementineremote.backend.downloader.DownloadVolumes
+import de.qspool.clementineremote.backend.push.PushServiceState
+import de.qspool.clementineremote.backend.push.PushServices
 import de.qspool.clementineremote.ui.theme.ClementineTheme
 import de.qspool.clementineremote.utils.Utilities
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +72,13 @@ class ClementineSettings : ComponentActivity(), SettingsActions {
                     val volumes by produceState(emptyList<DownloadVolume>()) {
                         value = withContext(Dispatchers.IO) { downloadVolumes() }
                     }
-                    SettingsScreen(rememberPreferenceStore(App.getPreferences()), this, volumes, ::defaultDownloadDir)
+                    val pushServices by produceState<PushServiceState?>(null) {
+                        if (BuildConfig.TESTING_FEATURES) {
+                            PushServices.states(applicationContext).collect { value = it }
+                        }
+                    }
+                    SettingsScreen(
+                        rememberPreferenceStore(App.getPreferences()), this, volumes, pushServices, ::defaultDownloadDir)
                 }
             }
         }

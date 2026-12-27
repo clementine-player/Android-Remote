@@ -19,9 +19,12 @@ data class PushSubscription(
     /** Its authentication secret, in unpadded base64url. */
     val authSecret: String,
 ) {
+    /** Whether pushes go to the service over https. Clementine sends them no other way. */
+    val isSecure: Boolean get() = endpoint.startsWith("https://", ignoreCase = true)
+
     /** What Clementine is told, or null if it can't use this subscription, such as over plain http. */
     fun toProto(): WebPushSubscription? {
-        if (!endpoint.startsWith("https://", ignoreCase = true)) return null
+        if (!isSecure) return null
         val key = Base64Url.decode(publicKey) ?: return null
         val secret = Base64Url.decode(authSecret) ?: return null
         return WebPushSubscription.newBuilder()
@@ -73,6 +76,9 @@ class PushSubscriptions(private val preferences: SharedPreferences) {
         preferences.edit { putString(SUBSCRIPTION_PREFIX + serverId, o.toString()) }
     }
 
+    /** Drops the subscription for [serverId], but still expects one: another push service is to give it. */
+    fun renew(serverId: String) = preferences.edit { remove(SUBSCRIPTION_PREFIX + serverId) }
+
     fun remove(serverId: String) {
         preferences.edit {
             remove(KEY_PREFIX + serverId)
@@ -83,6 +89,13 @@ class PushSubscriptions(private val preferences: SharedPreferences) {
     /** The server ids a subscription was asked for. */
     fun serverIds(): List<String> =
         preferences.all.keys.filter { it.startsWith(KEY_PREFIX) }.map { it.removePrefix(KEY_PREFIX) }
+
+    /** Calls [listener] on each change, until it's taken away again. The caller has to keep hold of it. */
+    fun addListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+
+    fun removeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+        preferences.unregisterOnSharedPreferenceChangeListener(listener)
 
     companion object {
         private const val FILE = "push"

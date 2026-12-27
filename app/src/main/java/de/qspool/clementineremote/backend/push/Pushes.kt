@@ -58,6 +58,9 @@ object Pushes {
     /** Update kept music in the background was turned on or off. */
     fun settingChanged(context: Context) = withRegistrar(context) { settingChanged() }
 
+    /** Another push service was chosen in the settings. */
+    fun serviceChanged(context: Context) = withRegistrar(context) { serviceChanged() }
+
     /** The phone is no longer paired with [serverId]. */
     fun forget(context: Context, serverId: String) = withRegistrar(context) { forget(serverId) }
 

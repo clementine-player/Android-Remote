@@ -40,6 +40,7 @@ object BackgroundSync {
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key in SETTINGS) schedule(App.getApp())
         if (key == SharedPreferencesKeys.SP_BACKGROUND_SYNC) Pushes.settingChanged(App.getApp())
+        if (key == SharedPreferencesKeys.SP_PUSH_SERVICE) Pushes.serviceChanged(App.getApp())
     }
 
     /** The last Clementine that synced, where it was. */

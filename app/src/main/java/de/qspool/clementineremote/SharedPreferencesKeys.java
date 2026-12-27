@@ -98,4 +98,7 @@ public class SharedPreferencesKeys {
 
     /** Whether what's kept on the phone is updated in the background (BackgroundSync). */
     public final static String SP_BACKGROUND_SYNC = "pref_background_sync";
+
+    /** The package name of the app chosen to deliver Clementine's pushes (PushServices). */
+    public final static String SP_PUSH_SERVICE = "pref_push_service";
 }

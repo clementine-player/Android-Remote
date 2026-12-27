@@ -170,6 +170,32 @@ class PushRegistrarTest {
     }
 
     @Test
+    fun anotherPushServiceIsAskedForEverySubscription() {
+        registrar.connected(info(key(otherKey), serverId = MARVIN), ::send)
+        registrar.subscribed(MARVIN, subscription)
+        registrar.connected(info(key(signingKey)), ::send)
+        registrar.subscribed(ZEM, subscription)
+        takeSent()
+        provider.take()
+
+        registrar.serviceChanged()
+        assertEquals(
+            setOf("subscribe $ZEM ${Base64Url.encode(signingKey)}", "subscribe $MARVIN ${Base64Url.encode(otherKey)}"),
+            provider.take().toSet(),
+        )
+        // The addresses from the one before are no use any more.
+        assertNull(subscriptions.get(ZEM))
+        assertNull(subscriptions.get(MARVIN))
+
+        registrar.subscribed(ZEM, subscription.copy(endpoint = "https://other.example/zem"))
+        assertEquals("https://other.example/zem", takeSent().single().webPush.endpoint)
+
+        enabled = false
+        registrar.serviceChanged()
+        assertEquals(emptyList<String>(), provider.take())
+    }
+
+    @Test
     fun tellsOnlyTheClementineConnected() {
         registrar.connected(info(key(signingKey), serverId = MARVIN), ::send)
         registrar.connected(info(key(signingKey)), ::send)
