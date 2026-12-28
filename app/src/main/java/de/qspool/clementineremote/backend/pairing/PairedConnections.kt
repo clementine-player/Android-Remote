@@ -25,6 +25,15 @@ object PairedConnections {
         return PskSocket { pairing.newPsk() }
     }
 
+    /**
+     * The key to connect with to the paired Clementine that calls itself [serverId], wherever it
+     * is, with a new identity each time; null if this phone isn't paired with it.
+     */
+    fun pskFor(context: Context?, serverId: String): Psk? {
+        if (!BuildConfig.TESTING_FEATURES || context == null) return null
+        return PairingStore(context).get(serverId)?.newPsk()
+    }
+
     // Server ids being re-keyed now, so that reconnecting doesn't start a second one.
     private val rekeying = Collections.synchronizedSet(HashSet<String>())
 

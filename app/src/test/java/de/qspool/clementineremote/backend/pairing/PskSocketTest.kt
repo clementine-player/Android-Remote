@@ -7,16 +7,7 @@ import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgT
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ReasonDisconnect
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseDisconnect
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponsePaired
-import org.bouncycastle.tls.BasicTlsPSKExternal
-import org.bouncycastle.tls.CipherSuite
-import org.bouncycastle.tls.DefaultTlsServer
 import org.bouncycastle.tls.NamedGroup
-import org.bouncycastle.tls.PRFAlgorithm
-import org.bouncycastle.tls.ProtocolVersion
-import org.bouncycastle.tls.PskIdentity
-import org.bouncycastle.tls.TlsPSKExternal
-import org.bouncycastle.tls.TlsServerProtocol
-import org.bouncycastle.tls.crypto.impl.bc.BcTlsCrypto
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -24,15 +15,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
-import java.security.SecureRandom
-import java.util.Vector
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
-import kotlin.concurrent.thread
 
 /**
  * The phone's side of TLS 1.3 with a pre-shared key, against a Bouncy Castle server that takes
@@ -40,73 +27,13 @@ import kotlin.concurrent.thread
  */
 class PskSocketTest {
 
-    /** A server taking [keys] by identity, whose connections [session] handles once encrypted. */
-    private inner class Server(
-        private val keys: (String) -> ByteArray?,
-        private val groups: IntArray = intArrayOf(PskSocket.X25519MLKEM768, PskSocket.X25519),
-        private val session: (DataInputStream, DataOutputStream) -> Unit,
-    ) {
-        val socket = ServerSocket(0, 5, InetAddress.getLoopbackAddress())
-        val identities = LinkedBlockingQueue<String>()
-        val failures = LinkedBlockingQueue<Exception>()
-
-        init {
-            thread(isDaemon = true) {
-                while (!socket.isClosed) {
-                    val client = try {
-                        socket.accept()
-                    } catch (e: IOException) {
-                        return@thread
-                    }
-                    thread(isDaemon = true) {
-                        client.use {
-                            try {
-                                val crypto = BcTlsCrypto(SecureRandom())
-                                val tls = TlsServerProtocol(client.getInputStream(), client.getOutputStream())
-                                tls.accept(object : DefaultTlsServer(crypto) {
-                                    override fun getSupportedVersions(): Array<ProtocolVersion> =
-                                        ProtocolVersion.TLSv13.only()
-
-                                    override fun getSupportedCipherSuites(): IntArray =
-                                        intArrayOf(CipherSuite.TLS_CHACHA20_POLY1305_SHA256)
-
-                                    override fun getSupportedGroups(): IntArray = groups
-
-                                    override fun getExternalPSK(offered: Vector<*>): TlsPSKExternal? {
-                                        for (o in offered) {
-                                            val identity = String((o as PskIdentity).identity, Charsets.US_ASCII)
-                                            val key = keys(identity) ?: continue
-                                            identities += identity
-                                            return BasicTlsPSKExternal(
-                                                o.identity,
-                                                crypto.createSecret(key),
-                                                PRFAlgorithm.tls13_hkdf_sha256,
-                                            )
-                                        }
-                                        return null
-                                    }
-                                })
-                                session(DataInputStream(tls.inputStream), DataOutputStream(tls.outputStream))
-                                tls.close()
-                            } catch (e: Exception) {
-                                failures += e
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        val port get() = socket.localPort
-    }
-
-    private val servers = mutableListOf<Server>()
+    private val servers = mutableListOf<PskServer>()
 
     private fun server(
         keys: (String) -> ByteArray?,
         groups: IntArray = intArrayOf(PskSocket.X25519MLKEM768, PskSocket.X25519),
         session: (DataInputStream, DataOutputStream) -> Unit,
-    ) = Server(keys, groups, session).also { servers += it }
+    ) = PskServer(keys, groups, session).also { servers += it }
 
     @After
     fun closeServers() = servers.forEach { it.socket.close() }
@@ -176,7 +103,7 @@ class PskSocketTest {
     private val requests = LinkedBlockingQueue<Message>()
 
     /** Answers REQUEST_PAIR as Clementine does, with [reply]. */
-    private fun clementine(reply: Message): Server = server({ identity ->
+    private fun clementine(reply: Message): PskServer = server({ identity ->
         if (identity == RemoteKeys.PAIRING_IDENTITY) RemoteKeys.pairingKey(code) else null
     }) { input, out ->
         val request = ByteArray(input.readInt())
@@ -198,7 +125,7 @@ class PskSocketTest {
         )
         .build()
 
-    private fun pair(server: Server, key: ByteArray = RemoteKeys.pairingKey(code), expectedServerId: String? = serverId) =
+    private fun pair(server: PskServer, key: ByteArray = RemoteKeys.pairingKey(code), expectedServerId: String? = serverId) =
         PairingClient.pair(
             "127.0.0.1",
             server.port,
