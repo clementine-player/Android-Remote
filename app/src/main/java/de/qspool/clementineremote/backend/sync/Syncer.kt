@@ -433,6 +433,24 @@ object Syncer {
         } while (edits.isNotEmpty() && !stopped())
     }
 
+    /**
+     * Tells Clementine what's kept so far, for it to show while [connection]'s sync carries on.
+     * Leaves it to the next time if the rules are being changed: it's sent before they are or
+     * after, so an older state never follows a newer one.
+     */
+    @WorkerThread
+    private fun reportWhileSyncing(connection: SyncConnection) {
+        if (!storeMutex.tryLock()) return
+        try {
+            val free = DownloadManager.getInstance(context).createStorage()?.freeSpace() ?: -1L
+            connection.reportState(syncState(store(context), connection.serverId, free))
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Couldn't read what's kept", e)
+        } finally {
+            storeMutex.unlock()
+        }
+    }
+
     /** Syncs once, and returns whether it could start, and so told Clementine what's kept now. */
     private suspend fun runOnce(connection: SyncConnection, stopped: () -> Boolean = { false }): Boolean {
         if (!DownloadNetwork.chosen(App.getPreferences()).allowsCurrentNetwork(context)) {
@@ -472,6 +490,7 @@ object Syncer {
                 }
                 title?.let { SyncNotification.show(context, it, done, total) }
             },
+            onSongsKept = { reportWhileSyncing(connection) },
             stopped = stopped,
             isRuleStopped = { id, sourceId -> runCancelled.contains(id to sourceId) },
         )

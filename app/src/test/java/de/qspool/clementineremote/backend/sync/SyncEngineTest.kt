@@ -232,6 +232,28 @@ class SyncEngineTest {
     }
 
     @Test
+    fun saysWhatItKeepsEveryFewSecondsWhileDownloading() {
+        val playlist = rule("playlist/1")
+        manifest("playlist/1", song("a"), song("b"), song("c"), song("d"), song("e"))
+        // Each song takes two seconds.
+        var time = 0L
+        val kept = ArrayList<List<String>>()
+        engine = SyncEngine(
+            store, storage, covers.root, storage::delete,
+            listOf(AudioFormat.newBuilder().setMimeType("audio/flac").build()),
+            elapsed = { time },
+            onProgress = { _, done, _ -> if (done > 0) time += 2_000 },
+            onSongsKept = { kept += store.ruleItems(playlist).map { it.itemKey } },
+        )
+
+        engine.sync(clementine)
+
+        // After six seconds; the last two songs take four.
+        assertEquals(listOf(listOf("a", "b", "c")), kept)
+        assertEquals(listOf("a", "b", "c", "d", "e"), store.ruleItems(playlist).map { it.itemKey })
+    }
+
+    @Test
     fun aRuleKeptAsItIsSyncsOnceUntilItHasItsSongs() {
         val album = rule("library/album/Pixies/Doolittle", refreshPolicy = RefreshPolicy.NEVER)
         // The first sync fails, so the next one asks again.
