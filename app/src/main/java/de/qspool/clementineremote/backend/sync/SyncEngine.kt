@@ -98,7 +98,9 @@ sealed interface RuleResult {
  *
  * [supportedFormats] are what the phone plays, as for streaming, and [delete] removes a song
  * [storage] saved, by its URI. [onProgress] hears how many of a rule's songs to download have
- * been, before the first and after each one. Once [stopped] says so, as when Android ends a
+ * been, before the first and after each one. [onSongsKept] is called every [SONGS_KEPT_INTERVAL_MS]
+ * or so while songs are downloading, after one is, with those so far in the store and in their
+ * rule. [elapsed] is the time that's measured by. Once [stopped] says so, as when Android ends a
  * background sync, it downloads nothing more: the rule being synced fails, the rules after it
  * aren't tried, and every song downloaded so far stays.
  */
@@ -110,7 +112,9 @@ class SyncEngine(
     private val delete: (Uri) -> Unit,
     private val supportedFormats: List<AudioFormat>,
     private val now: () -> Long = System::currentTimeMillis,
+    private val elapsed: () -> Long = SystemClock::elapsedRealtime,
     private val onProgress: (ruleId: Long, done: Int, total: Int) -> Unit = { _, _, _ -> },
+    private val onSongsKept: () -> Unit = {},
     private val stopped: () -> Boolean = { false },
     private val isRuleStopped: (Long, String) -> Boolean = { _, _ -> false },
 ) {
@@ -123,9 +127,13 @@ class SyncEngine(
     @Volatile
     private var activeRuleSourceId: String = ""
 
+    // When onSongsKept was last called, or the sync started.
+    private var songsKeptAt = 0L
+
     fun sync(connection: SyncConnection): SyncResult {
         // Drop expired or 0-byte staging files while preserving recent resumable .part files.
         sweepOrphanPartials()
+        songsKeptAt = elapsed()
         val result = syncRules(connection)
         // Once a sync finishes cleanly without interruptions or failed rules, no item in any active
         // manifest should still have an incomplete .part file; anything left is stale.
@@ -193,6 +201,13 @@ class SyncEngine(
                     store.putItem(have.copy(artKey = art(connection, item)))
                 }
                 keys += item.itemKey
+                if (changed && elapsed() - songsKeptAt >= SONGS_KEPT_INTERVAL_MS) {
+                    // If the rule was removed meanwhile, the next song's check stops it.
+                    if (store.mergeRuleItemsIfSource(rule.id, rule.sourceId, rule.serverId, keys)) {
+                        onSongsKept()
+                    }
+                    songsKeptAt = elapsed()
+                }
             }
         } catch (e: IOException) {
             if (isRuleStopped(rule.id, rule.sourceId)) {
@@ -558,6 +573,7 @@ private class DownloadTiming(private val itemKey: String, private val expectedBy
 
 private const val TAG = "SyncEngine"
 private const val STALE_PARTIAL_AGE_MS = 7L * 24 * 60 * 60 * 1000L
+private const val SONGS_KEPT_INTERVAL_MS = 5_000L
 
 /** Deletes [serverId]'s songs that no rule wants, as after a rule is removed. Returns how many. */
 @WorkerThread
