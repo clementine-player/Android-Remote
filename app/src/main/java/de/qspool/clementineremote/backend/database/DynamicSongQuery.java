@@ -140,22 +140,17 @@ public abstract class DynamicSongQuery {
             query.append(hiddenWhere);
         }
 
-        // Names in order for the phone's language, whatever their case or accents: Android's
-        // SQLite collates LOCALIZED with ICU. Plain SQLite would order them by their bytes, putting
-        // "abba" after "ZZ Top", and "Émile" after both. LOCALIZED finds names differing only in
-        // case equal, so their bytes then put them in a fixed order: "Apple" before "apple".
+        // selectData() puts names in order: SQLite can't sort them as Clementine does.
         if (isTitleLevel()) {
-            query.append(" ORDER BY ");
-            query.append(" album COLLATE LOCALIZED, album, disc, track ");
-            query.append(mSort);
+            // Clementine has 0, -1 or nothing for songs without a number, and sorts those with the
+            // same one by URL.
+            query.append(" ORDER BY MAX(IFNULL(disc, 0), 0) " + mSort
+                    + ", MAX(IFNULL(track, 0), 0) " + mSort + ", filename " + mSort);
         } else {
             String field = getExpression(mSelectedFields[mLevel]);
             query.append(" GROUP BY ");
             query.append(field);
-            query.append(" ORDER BY ");
-            // Various artists first, as Clementine lists them.
-            query.append("(" + field + ") IS char(1) DESC, ");
-            query.append(field + " COLLATE LOCALIZED " + mSort + ", " + field + " " + mSort);
+            query.append(" ORDER BY " + field + " " + mSort);
         }
 
         try {
@@ -288,7 +283,8 @@ public abstract class DynamicSongQuery {
     }
 
     /**
-     * Select the data and returns a list of items
+     * Select the data and returns a list of items, in the order Clementine lists them: songs by
+     * their album first
      *
      * @return The list of items
      */
@@ -310,7 +306,11 @@ public abstract class DynamicSongQuery {
             }
         }
 
-        return itemList;
+        if (getKind(mLevel) == ItemKind.YEAR) {
+            return itemList;
+        }
+        return SortName.sorted(itemList, mSort.equals("DESC"),
+                item -> isTitleLevel() ? item.getAlbum() : item.getSelection()[mLevel]);
     }
 
     public int getLevel() {
