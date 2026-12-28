@@ -1,0 +1,6 @@
+- Tapping a song now plays it and the songs after it. Change what a tap does with "When I tap a song" in Settings.
+- The song that's playing is now marked in the library and search results.
+- An artist's page shows all their songs under their albums, with covers from Clementine.
+- Artists in the library, search results, and downloads now show photos from Clementine.
+- The library says how many songs each artist has, instead of how many "items".
+- And more fixes and improvements.

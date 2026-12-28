@@ -54,8 +54,8 @@ android {
         targetSdk = 37
         // master keeps the next version with -dev. Each release commit sets both (see
         // .github/workflows/release.yml), and F-Droid reads them from its tag.
-        versionCode = 800
-        versionName = "13-dev"
+        versionCode = 2427
+        versionName = "13.20"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
