@@ -3,6 +3,7 @@ package de.qspool.clementineremote.backend.database
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import de.qspool.clementineremote.R
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -99,6 +100,53 @@ class DynamicSongQueryTest {
             selection = arrayOf("Various")
         }
         assertEquals(listOf("zebra", "Été", "apple", "Apple"), names(albums))
+    }
+
+    /** Replaces the songs with [songs]: artist, album, title, URL, disc and track. */
+    private fun setSongs(vararg songs: List<Any?>) {
+        SQLiteDatabase.openDatabase(database.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("DELETE FROM songs")
+            for (song in songs) {
+                db.execSQL("INSERT INTO songs VALUES (?, ?, ?, ?, ?, ?)", song.toTypedArray())
+            }
+        }
+    }
+
+    @Test
+    fun listsNamesInClementinesOrder() {
+        val names = listOf(
+            "10cc", "Air", "? and the Mysterians", "Beach House", "The Beatles", "Beck", "Thelonious Monk",
+            "A Tribe Called Quest", "\"Weird Al\" Yankovic", "The Zombies",
+        )
+        val shuffled = names.sorted() + listOf(DynamicSongQuery.VARIOUS_ARTISTS, "", "!!!")
+        setSongs(*shuffled.map { listOf(it, it, "Song", "file:///song", 1, 1) }.toTypedArray())
+        val various = context.getString(R.string.various_artists)
+        val unknown = context.getString(R.string.unknown)
+        assertEquals(listOf("!!!", unknown, various) + names, names(Query()))
+        order = "DESC"
+        assertEquals(listOf(various) + names.reversed() + unknown + "!!!", names(Query()))
+    }
+
+    @Test
+    fun listsSongsByAlbumThenNumber() {
+        setSongs(
+            listOf("A", "Second", "s1", "file:///1", 1, 1),
+            listOf("A", "The First", "f2", "file:///2", 1, 2),
+            listOf("A", "The First", "f1", "file:///5", 1, 1),
+            listOf("A", "The First", "disc 2", "file:///0", 2, 1),
+            // None has a number.
+            listOf("A", "The First", "fb", "file:///4", -1, -1),
+            listOf("A", "The First", "fc", "file:///6", null, null),
+            listOf("A", "The First", "fa", "file:///3", 0, 0),
+        )
+        val songs = listOf("fa", "fb", "fc", "f1", "f2", "disc 2", "s1")
+        fun query() = Query().apply {
+            level = 2
+            selection = arrayOf("A")
+        }
+        assertEquals(songs, names(query()))
+        order = "DESC"
+        assertEquals(songs.reversed(), names(query()))
     }
 
     @Test
