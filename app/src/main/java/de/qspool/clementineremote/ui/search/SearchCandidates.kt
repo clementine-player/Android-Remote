@@ -55,9 +55,16 @@ internal fun fullTextQuery(text: String, columns: Set<String>): String =
             value = token.substring(colon + 1)
         }
         // A field's word can't be quoted, but after it, isn't an operator either.
-        value.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        WORD.findAll(value).map { it.value }
             .map { if (column.isEmpty()) "\"$it*\"" else "$column$it*" }
+            .toList()
     }.joinToString(" ")
+
+/**
+ * A word of a search: letters and numbers, with the marks and joiners that go with them, such as
+ * the vowel signs of Hindi. The full-text index doesn't split words at those either.
+ */
+private val WORD = Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}\\u200C\\u200D]*")
 
 /**
  * A song from a row of [fields] browsed by (the last its title), then its artist and URL. Its
