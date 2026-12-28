@@ -1,6 +1,8 @@
 package de.qspool.clementineremote.backend.sync
 
+import de.qspool.clementineremote.App
 import de.qspool.clementineremote.backend.ClementineSimpleConnection
+import de.qspool.clementineremote.backend.pairing.PairedConnections
 import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineMessage.ErrorMessage
 import de.qspool.clementineremote.backend.pb.ClementineMessageFactory
@@ -51,6 +53,8 @@ internal class BackgroundConnection private constructor(
         reportsState = { ServerFeature.SERVER_FEATURE_SYNC_STATE in info.featuresList },
         takesEdits = { ServerFeature.SERVER_FEATURE_SYNC_EDITS in info.featuresList },
         incomingEdits = edits,
+        isEncrypted = connection::isEncrypted,
+        psk = { PairedConnections.pskFor(App.getApp(), info.serverId) },
     )
 
     override fun close() {

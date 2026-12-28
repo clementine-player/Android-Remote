@@ -1,5 +1,7 @@
 package de.qspool.clementineremote.backend.sync
 
+import de.qspool.clementineremote.backend.pairing.EncryptedHttp
+import de.qspool.clementineremote.backend.pairing.Psk
 import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ClientSyncFeature
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.Message
@@ -54,6 +56,12 @@ class ClementineSyncConnection(
     private val takesEdits: () -> Boolean = { false },
     /** Those changes as they arrive, or null when [Syncer] hears them itself, on the app's own connection. */
     private val incomingEdits: ReceiveChannel<List<SyncEdit>>? = null,
+    /**
+     * Whether the connection is inside TLS. Songs are then fetched inside TLS too, with [psk]:
+     * Clementine refuses them in the clear.
+     */
+    private val isEncrypted: () -> Boolean = { false },
+    private val psk: () -> Psk? = { null },
 ) : SyncConnection {
 
     override fun reportState(state: RequestReportSyncState) {
@@ -119,63 +127,78 @@ class ClementineSyncConnection(
     override fun open(path: String, offset: Long, ifRange: String?): OpenedSyncStream {
         val url = resolveOnServer(path, server())
             ?: throw IOException("Not a download from the connected Clementine: $path")
-        val connection = openHttp(url, offset, ifRange)
-        val code = connection.responseCode
-        if (offset > 0 && code == 416) {
+        val answer = get(url, offset, ifRange)
+        if (offset > 0 && answer.status == 416) {
             // Range Not Satisfiable (file shrunk on server): retry from byte 0.
-            connection.disconnect()
-            val retry = openHttp(url, offset = 0L, ifRange = null)
-            val retryCode = retry.responseCode
-            if (retryCode != HttpURLConnection.HTTP_OK) {
-                retry.disconnect()
-                throw IOException("Clementine answered $retryCode for $path")
-            }
-            return OpenedSyncStream(retry.inputStream, partial = false, etag = retry.getHeaderField("ETag"))
+            answer.close()
+            return whole(get(url, offset = 0L, ifRange = null), path)
         }
-        if (code == HttpURLConnection.HTTP_PARTIAL && offset > 0) {
+        if (answer.status == HttpURLConnection.HTTP_PARTIAL && offset > 0) {
             // Confirm the server resumed at our exact offset before appending to a .part file.
-            val contentRange = connection.getHeaderField("Content-Range")
-            if (contentRange != null && contentRange.startsWith("bytes $offset-")) {
-                return OpenedSyncStream(
-                    connection.inputStream,
-                    partial = true,
-                    etag = connection.getHeaderField("ETag"),
-                )
+            if (answer.header("Content-Range")?.startsWith("bytes $offset-") == true) {
+                return OpenedSyncStream(answer.body(), partial = true, etag = answer.header("ETag"))
             }
             // Unexpected Content-Range: retry cleanly from 0 rather than appending corrupt bytes.
-            connection.disconnect()
-            val retry = openHttp(url, offset = 0L, ifRange = null)
-            val retryCode = retry.responseCode
-            if (retryCode != HttpURLConnection.HTTP_OK) {
-                retry.disconnect()
-                throw IOException("Clementine answered $retryCode for $path")
-            }
-            return OpenedSyncStream(retry.inputStream, partial = false, etag = retry.getHeaderField("ETag"))
+            answer.close()
+            return whole(get(url, offset = 0L, ifRange = null), path)
         }
-        if (code != HttpURLConnection.HTTP_OK) {
-            connection.disconnect()
-            throw IOException("Clementine answered $code for $path")
-        }
-        return OpenedSyncStream(
-            connection.inputStream,
-            partial = false,
-            etag = connection.getHeaderField("ETag"),
-        )
+        return whole(answer, path)
     }
 
-    private fun openHttp(url: String, offset: Long, ifRange: String?): HttpURLConnection {
+    /** The song in [answer], which has to be all of it. */
+    private fun whole(answer: Answer, path: String): OpenedSyncStream {
+        if (answer.status != HttpURLConnection.HTTP_OK) {
+            answer.close()
+            throw IOException("Clementine answered ${answer.status} for $path")
+        }
+        return OpenedSyncStream(answer.body(), partial = false, etag = answer.header("ETag"))
+    }
+
+    /** Clementine's answer over HTTP, in the clear or inside TLS. */
+    private class Answer(
+        val status: Int,
+        val header: (String) -> String?,
+        val body: () -> InputStream,
+        val close: () -> Unit,
+    )
+
+    private fun get(url: String, offset: Long, ifRange: String?): Answer {
+        val headers = buildMap<String, String> {
+            if (offset > 0) {
+                put("Range", "bytes=$offset-")
+                if (!ifRange.isNullOrBlank()) put("If-Range", ifRange)
+            }
+        }
+        return if (isEncrypted()) getEncrypted(URI(url), headers) else getInTheClear(url, headers)
+    }
+
+    private fun getEncrypted(url: URI, headers: Map<String, String>): Answer {
+        val address = server() ?: throw IOException("Not connected")
+        // Never in the clear instead: a paired Clementine isn't talked to that way.
+        val key = psk() ?: throw IOException("Not paired with this Clementine")
+        val port = if (url.port >= 0) url.port else 80
+        val answer = EncryptedHttp.get(
+            url,
+            // The same address as the connection, which the URL's host is known to be.
+            address.address?.let { InetSocketAddress(it, port) } ?: InetSocketAddress(address.hostString, port),
+            key,
+            headers,
+            CONNECT_TIMEOUT_MS,
+            READ_TIMEOUT_MS,
+        )
+        return Answer(answer.status, answer::header, { answer.body }, answer::close)
+    }
+
+    private fun getInTheClear(url: String, headers: Map<String, String>): Answer {
         val connection = URL(url).openConnection() as HttpURLConnection
         // A redirect could send the download anywhere, so only Clementine's own answer counts.
         connection.instanceFollowRedirects = false
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
-        if (offset > 0) {
-            connection.setRequestProperty("Range", "bytes=$offset-")
-            if (!ifRange.isNullOrBlank()) {
-                connection.setRequestProperty("If-Range", ifRange)
-            }
-        }
-        return connection
+        headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
+        return Answer(
+            connection.responseCode, connection::getHeaderField, { connection.inputStream }, connection::disconnect,
+        )
     }
 
     companion object {

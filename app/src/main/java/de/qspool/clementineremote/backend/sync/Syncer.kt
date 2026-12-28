@@ -12,6 +12,7 @@ import de.qspool.clementineremote.backend.ClementinePlayerConnection.ConnectionS
 import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.downloader.DownloadManager
 import de.qspool.clementineremote.backend.downloader.DownloadNetwork
+import de.qspool.clementineremote.backend.pairing.PairedConnections
 import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.RequestReportSyncState
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.SyncEdit
@@ -341,6 +342,8 @@ object Syncer {
                                 },
                                 reportsState = { RemoteRepository.syncing.value.reportsState },
                                 takesEdits = { RemoteRepository.syncing.value.takesEdits },
+                                isEncrypted = activeConn::isEncrypted,
+                                psk = { PairedConnections.pskFor(App.getApp(), syncing.serverId) },
                             )
                         )
                     }
