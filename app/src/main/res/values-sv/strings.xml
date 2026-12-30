@@ -9,7 +9,7 @@
     <string name="connectdialog_download_data">Hämtar data</string>
     <string name="connectdialog_error">Det gick inte att nå datorn</string>
     <string name="connectdialog_ip_hint">Ange IP-adress</string>
-    <string name="connect_intro">Välj vilken dator med Clementine du vill ansluta till. Datorn och telefonen måste vara anslutna till samma wifi-nätverk.</string>
+    <string name="connect_intro">Välj vilken dator med Clementine du vill styra. Datorn och telefonen måste vara anslutna till samma wifi-nätverk.</string>
     <string name="connect_on_network">På ditt nätverk</string>
     <string name="connect_search_again">Sök igen</string>
     <string name="connect_searching">Söker efter Clementine…</string>
@@ -22,14 +22,14 @@
     <string name="connect_requirements">Kräver Clementine %1$s eller senare. Aktivera nätverksfjärrkontrollen under Verktyg → Inställningar → Nätverksfjärrkontroll.</string>
 
 
-    <string name="player_nosong">Ingen låt spelas för tillfället</string>
-    <string name="player_disconnected">Ej ansluten</string>
+    <string name="player_nosong">Ingen låt spelas just nu</string>
+    <string name="player_disconnected">Inte ansluten</string>
     <string name="playler_volume">Volym</string>
-    <string name="player_stop_after_current">Inställningen för att stoppa uppspelningen efter den här låten har ändrats.</string>
+    <string name="player_stop_after_current">Inställningen ”Stoppa efter det här spåret” har ändrats.</string>
     <string name="player_download_lyrics">Hämtar låttext</string>
-    <string name="player_no_lyrics">Hittade ingen låttext.</string>
+    <string name="player_no_lyrics">Ingen låttext hittades.</string>
     <string name="player_download_started">Hämtningen har startat!</string>
-    <string name="player_song_is_stream">Det går inte att hämta strömmar!</string>
+    <string name="player_song_is_stream">Det går inte att hämta strömmat innehåll.</string>
     <string name="player_stream">[S]</string>
 
 
@@ -67,13 +67,13 @@
     <string name="downloads_playlist_playing">Spelas nu</string>
     <string name="downloads_playlist_favorite">Favorit</string>
     <string name="downloads_download">Hämta %1$s</string>
-    <string name="downloaded_songs">Hämtade låtar – tryck för att spela</string>
+    <string name="downloaded_songs">Hämtade låtar – tryck för att spela upp</string>
     <string name="downloads_title">Hämtningar</string>
     <string name="downloads_free_space">%s ledigt på den här telefonen</string>
     <string name="downloads_running">Hämtar</string>
     <string name="downloads_finished">Klart</string>
     <string name="downloads_on_phone">På den här telefonen</string>
-    <string name="downloads_wifi_only">Hämtningar sker endast via wifi.</string>
+    <string name="downloads_wifi_only">Hämtningar sker bara via wifi.</string>
     <string name="downloads_change">Ändra</string>
 
     <!-- The app's shell: navigation, mini player, player and sheets. -->
@@ -91,6 +91,8 @@
     <string name="player_details">Låttext och detaljer</string>
     <string name="player_download_song">Hämta låt</string>
     <string name="player_volume_level">Volym i Clementine, %1$d %%</string>
+    <!-- Accessibility label for the volume slider when playing on the phone. %1$d is the percentage, 0 to 100. -->
+    <string name="player_phone_volume_level">Telefonens volym, %1$d %%</string>
     <string name="player_volume_up">Höj volymen</string>
     <string name="player_volume_down">Sänk volymen</string>
     <string name="details_tab">Detaljer</string>
@@ -109,7 +111,7 @@
     <string name="output_choose">Välj uppspelningsenhet</string>
     <string name="hint_done">Jag förstår</string>
     <string name="hint_outputs_title">Spela på den här enheten</string>
-    <string name="hint_outputs">Med den här knappen kan du spela upp musiken på den här enheten eller växla tillbaka till datorn.</string>
+    <string name="hint_outputs">Använd den här knappen för att spela upp musik från Clementine på den här enheten eller växla tillbaka till datorn.</string>
     <string name="pref_hints_reset">Visa tips igen</string>
     <string name="pref_hints_reset_summary">Visa samma tips om funktionerna som när du öppnade appen första gången</string>
     <string name="pref_hints_reset_done">Tipsen visas igen</string>
@@ -121,6 +123,7 @@
         <item quantity="one">%d aktiv hämtning</item>
         <item quantity="other">%d aktiva hämtningar</item>
     </plurals>
+    <string name="download_noti_n_progress">Totalt hämtat: %d %%</string>
     <string name="download_noti_title_song">[Låt]</string>
     <string name="download_noti_title_album">[Album]</string>
     <string name="download_noti_title_playlist">[Spellista]</string>
@@ -131,15 +134,17 @@
     </plurals>
     <string name="download_noti_complete">Hämtningen är klar</string>
     <string name="download_noti_canceled">Hämtningen avbröts</string>
+    <!-- Shown on a download notification when the download fails with an unexpected error. -->
+    <string name="download_noti_error">Hämtningen misslyckades</string>
     <string name="download_noti_insufficient_space">Det finns inte tillräckligt med lagringsutrymme. Hämtningen avbryts.</string>
-    <string name="download_noti_forbidden">Clementine tillåter inte hämtningar. Du kan tillåta dem i Clementines inställningar.</string>
-    <string name="download_noti_not_local_network">Clementine accepterar endast anslutningar från sitt lokala nätverk.</string>
+    <string name="download_noti_forbidden">Hämtningar är inte tillåtna. Du kan tillåta dem i Clementines inställningar.</string>
+    <string name="download_noti_not_local_network">Clementine tillåter bara anslutningar från det lokala nätverket.</string>
     <!-- The placeholder is how long Clementine said to wait before it checks another auth
          code from this phone: "10 seconds", "1 minute", "3 minutes", "2 hours", or "a while" if it
          didn't say. The iOS app shows the same sentence with the duration in iOS's own words,
          which can't take another grammatical form, so write the sentence so the duration reads
          right as it is. -->
-    <string name="download_noti_too_many_wrong_auth_codes">För många felaktiga autentiseringskoder. Vänta %s innan Clementine kan kontrollera en ny kod från den här telefonen.</string>
+    <string name="download_noti_too_many_wrong_auth_codes">För många felaktiga autentiseringskoder. Vänta %s innan du försöker igen från den här telefonen.</string>
     <string name="download_noti_not_mounted">Ingen lagringsenhet hittades!</string>
     <!-- A download didn't start, because Download over, in Settings, doesn't allow the network the
          phone is on. -->
@@ -150,8 +155,12 @@
 
     <string name="library_syncing">Synkroniserar musikbiblioteket från Clementine</string>
     <string name="library_optimize">Optimerar databasen</string>
+    <!-- Shown in place of the library when downloading it from Clementine failed. Why follows, then how to try again. -->
+    <string name="library_download_failed">Det gick inte att hämta musikbiblioteket</string>
+    <!-- Shown when downloading the library failed: pulling the screen down downloads it again. -->
+    <string name="library_pull_to_retry">Dra nedåt för att försöka igen.</string>
     <string name="library_no_search_results">Inga låtar matchar sökningen.</string>
-    <string name="library_sync_error">Kunde inte synkronisera musikbiblioteket</string>
+    <string name="library_sync_error">Det gick inte att synkronisera musikbiblioteket</string>
     <string name="library_title">Musikbibliotek</string>
     <!-- A folder at the top of the library holding Clementine's smart playlists, such as Newest
          tracks, as Clementine's own library shows them. -->
@@ -171,14 +180,14 @@
     <string name="internet_play_now">Spela nu</string>
     <string name="internet_play_next">Spela härnäst</string>
     <string name="internet_replace_playlist">Ersätt spellistan</string>
-    <string name="internet_added">Tillagt i spellistan</string>
+    <string name="internet_added">Lades till i spellistan</string>
     <string name="internet_playing_next">Spelas härnäst</string>
     <string name="internet_not_playable">Clementine kan inte lägga till det i spellistan</string>
     <string name="internet_gone">Det finns inte längre i Clementine</string>
 
 
-    <string name="global_search_empty">Ange söktermer ovan för att hitta musik på din dator och på nätet</string>
-    <string name="global_search_search">Sök efter musik eller radiostationer</string>
+    <string name="global_search_empty">Skriv i sökfältet ovan för att hitta musik på datorn och på nätet</string>
+    <string name="global_search_search">Sök efter vad du vill</string>
     <string name="search_searching">Söker efter ”%s”…</string>
     <string name="search_clear">Rensa sökningen</string>
     <string name="search_top_result">Bästa träff</string>
@@ -211,6 +220,8 @@
     <string name="song_info_size">Storlek</string>
     <string name="song_info_filename">Filnamn</string>
     <string name="song_info_rating">Betyg</string>
+    <!-- TalkBack announcement after rating a song. %1$s is the rating out of 5, such as 3 or 3.5. -->
+    <string name="song_info_rated">Låten fick betyget %1$s av 5 stjärnor</string>
     <!-- TalkBack action on a rating star, rating the song half a star less, such as 3.5: the number is already written out. -->
     <string name="song_info_rate_half_stars">Ge betyget %1$s stjärnor</string>
 
@@ -218,7 +229,7 @@
     <string name="connection_volume">Volym</string>
     <string name="connection_version">Clementine-version</string>
     <string name="connection_traffic">Trafik upp/ned (genomsnitt per sekund)</string>
-    <string name="connection_traffic_unsupported">Statistik är inte tillgänglig på den här enheten</string>
+    <string name="connection_traffic_unsupported">Det finns ingen statistik för den här enheten</string>
 
 
     <string name="menu_settings">Inställningar</string>
@@ -236,12 +247,32 @@
     <string name="pref_volume_title">Använd volymknapparna</string>
     <string name="pref_volume_summary">Använd volymknapparna för att justera volymen i Clementine.</string>
     <string name="pref_lastfm_title">Last.fm</string>
+    <!-- Settings toggle subtitle under Last.fm. -->
+    <string name="pref_lastfm_summary">Visa en knapp för att gilla låtar på Last.fm.</string>
     <string name="pref_lower_volume_title">Sänk volymen</string>
     <string name="pref_lower_volume_summary">Sänk volymen vid inkommande och utgående samtal.</string>
     <string name="pref_call_volume_title">Volym vid samtal</string>
     <string name="pref_call_volume_summary">Volym vid samtal: %s</string>
     <string name="pref_volume_inc_title">Volymsteg</string>
     <string name="pref_volume_inc_summary">Volymsteg: %s</string>
+
+    <!-- A setting: what tapping a song in the library or search results does. Its choices follow.
+         The same in the iOS app. -->
+    <string name="pref_song_tap">När jag trycker på en låt</string>
+    <!-- A choice under When I tap a song: plays the song and the ones after it. The same in the iOS app. -->
+    <string name="pref_song_tap_phone">Spela härifrån</string>
+    <!-- Under Play from here, in Settings. The same in the iOS app. -->
+    <string name="pref_song_tap_phone_summary">Spelar låten och de följande låtarna i en egen spellista för den här telefonen. Varje gång du trycker på en låt ersätts innehållet i spellistan.</string>
+    <!-- A choice under When I tap a song: adds the song and the ones after it to the current playlist, and plays it. The same in the iOS app. -->
+    <string name="pref_song_tap_current">Spela härifrån i den aktuella spellistan</string>
+    <!-- Under Play from here in the current playlist, in Settings. The same in the iOS app. -->
+    <string name="pref_song_tap_current_summary">Lägger till låten och de följande låtarna i den aktuella spellistan och börjar spela från den låt du tryckte på.</string>
+    <!-- A choice under When I tap a song: adds just that song to the current playlist. The same in the iOS app. -->
+    <string name="pref_song_tap_add">Lägg till i den aktuella spellistan</string>
+    <!-- Under Add to the current playlist, in Settings. The same in the iOS app. -->
+    <string name="pref_song_tap_add_summary">Lägger bara till den låt du trycker på. Om inget spelas startar uppspelningen av låten.</string>
+    <!-- The name of the playlist the app creates in Clementine, which songs tapped on the phone play from. -->
+    <string name="phone_playlist_name">Telefon</string>
 
     <string name="pref_library_sorting_title">Sortering</string>
     <string name="pref_library_sorting_summary">Sorteringsordning i musikbiblioteket: %1$s</string>
@@ -267,7 +298,7 @@
     <string name="pref_port_summary">Aktuell port:</string>
     <string name="pref_port_error">Ogiltig port!</string>
 
-    <string name="pref_wake_lock_title">Håll processorn vaken</string>
+    <string name="pref_wake_lock_title">Håll processorn aktiv</string>
     <string name="pref_wake_lock_summary">Aktivera om appen ibland tappar anslutningen i bakgrunden. Det kan öka batteriförbrukningen.
     </string>
     <string name="pref_keep_screen_on_title">Håll skärmen tänd</string>
@@ -282,7 +313,7 @@
     <string name="pref_opensource_summary">Visa licenser för programvara med öppen källkod</string>
     <string name="pref_opensource">Licenser för programvara med öppen källkod</string>
     <string name="pref_about_title">Om</string>
-    <string name="pref_about_summary">Personer som arbetar med detta projekt</string>
+    <string name="pref_about_summary">De som arbetar med projektet</string>
     <string name="pref_clementine_title">Clementine</string>
     <string name="pref_clementine_summary">Besök Clementines webbplats</string>
 
@@ -293,9 +324,23 @@
          mobile data. -->
     <string name="pref_dl_network_wifi_only">Endast wifi</string>
     <!-- A choice under Download over: Wi-Fi, and mobile data unless the phone is roaming. -->
-    <string name="pref_dl_network_mobile_data">Wifi och mobildata, utom vid roaming</string>
+    <string name="pref_dl_network_mobile_data">Wifi och mobildata (inga mobildata vid roaming)</string>
     <!-- A choice under Download over. -->
     <string name="pref_dl_network_any">Alla nätverk</string>
+    <!-- A switch, under Download over: lets the phone update what's kept on it from Clementine by
+         itself. -->
+    <string name="pref_background_sync">Uppdatera sparad musik i bakgrunden</string>
+    <!-- Under the switch above. "Every time I connect" is the choice in the Keep on this phone
+         sheet. -->
+    <string name="pref_background_sync_summary">Musik med inställningen ”Varje gång jag ansluter” uppdateras medan telefonen laddas. Det kräver att nätverket är tillåtet under ”Hämta via” och att Clementine körs på den dator du senast anslöt till. Ändringar du gör i Clementine överförs snabbare, även när telefonen inte laddas.</string>
+    <!-- A setting, under the switch above: which app on the phone, or Google, wakes this phone when
+         what it keeps is changed in Clementine. Its choices are the names of those apps. -->
+    <string name="pref_push_service">Tjänst för pushnotiser</string>
+    <!-- Under Push service. The placeholder is the name of an app, such as ntfy, or Google. -->
+    <string name="pref_push_service_summary">%1$s meddelar telefonen när den sparade musiken ändras i Clementine.</string>
+    <!-- Under Push service, in place of the line above. The placeholder is the name of an app, such
+         as ntfy. "https" is the start of a secure web address. -->
+    <string name="pref_push_service_insecure">%1$s använder en server utan HTTPS. Därför skickar Clementine ingenting via den. Ändringar i Clementine överförs nästa gång telefonen ansluter.</string>
     <string name="pref_dl_dir">Ange hämtningsmapp</string>
     <string name="pref_dl_volume">Spara hämtningar på</string>
     <string name="pref_dl_volume_unavailable">Lagringsplatsen är inte tillgänglig. Välj var hämtningarna ska sparas.</string>
@@ -305,7 +350,10 @@
     <string name="pref_dl_pl_save_own_dir_title">Spara låtar i spellistans mapp</string>
     <string name="pref_dl_pl_save_own_dir_summary">Skapar en mapp med spellistans namn och sparar låtarna där.</string>
     <string name="pref_dl_pl_artist_dir_title">Skapa undermappar för artister</string>
+    <string name="pref_dl_pl_artist_dir_summary">Sparar varje låt i en undermapp för artisten.</string>
     <string name="pref_dl_pl_album_dir_title">Skapa undermappar för album</string>
+    <string name="pref_dl_pl_album_dir_summary">Sparar varje låt i en albummapp under artistens mapp.</string>
+
     <string name="file_dialog_set_dir">Välj mapp</string>
     <string name="file_dialog_not_writable">Det går inte att skriva till mappen</string>
     <string name="file_dialog_custom_paths_available">Välj en annan mapp</string>
@@ -313,7 +361,7 @@
 
     <string name="dialog_about_authors">Upphovspersoner</string>
     <string name="dialog_about_supporters">Stödjare</string>
-    <string name="dialog_about_others">Andra</string>
+    <string name="dialog_about_others">Övriga</string>
     <!-- %1$s is the address of the app's contributors, %2$s of its translators. -->
     <string name="dialog_about_thanks">Tack till alla &lt;a href=\"%1$s\"&gt;bidragsgivare&lt;/a&gt; och &lt;a href=\"%2$s\"&gt;översättare&lt;/a&gt;!</string>
     <string name="dialog_license_top"> Detta program distribueras i hopp om att det ska vara användbart, dock HELT UTAN GARANTIER</string>
@@ -334,7 +382,7 @@
     <string name="widget_connect_to">Tryck för att ansluta</string>
     <string name="widget_not_connected">Inte ansluten</string>
     <string name="widget_open_clementine">Tryck för att starta Clementine Remote</string>
-    <string name="widget_couldnt_connect">Kunde inte ansluta</string>
+    <string name="widget_couldnt_connect">Det gick inte att ansluta</string>
     <string name="widget_description">Visar låten som spelas i Clementine. Du kan pausa, fortsätta spela eller gå till nästa låt.</string>
 
     <string name="dialog_close">Stäng</string>
@@ -342,11 +390,11 @@
     <string name="dialog_continue">Fortsätt</string>
 
     <string name="error_versions">Okompatibel version</string>
-    <string name="old_proto">Uppdatera Clementine! Du behöver Clementine %1$s eller senare.</string>
+    <string name="old_proto">Uppdatera Clementine till version %1$s eller senare.</string>
 
-    <string name="no_private_ip">Android-enhetens IP-adress är inte lokal. Prova att stänga av \"Använd endast lokala IP-adresser\" i Clementines inställningar.</string>
+    <string name="no_private_ip">Android-enhetens IP-adress är inte lokal. Prova att stänga av \"Tillåt endast anslutningar från det lokala nätverket\" i Clementines inställningar.</string>
     <string name="check_ip">1) Körs Clementine?\n2) Använder du Clementine %1$s eller senare?\n3) Har du aktiverat nätverksfjärrkontrollen i Clementines inställningar?\n4) Kontrollera att du har angett rätt IP-adress.\n</string>
-    <string name="wifi_disabled">Wifi är avstängt. Om du vill ansluta till Clementine via internet, kontrollera att portvidarebefordran är rätt inställd och att inställningen \"Använd endast lokala IP-adresser\" är avstängd.</string>
+    <string name="wifi_disabled">Wifi är avstängt. Om du vill ansluta till Clementine via internet behöver du kontrollera att portvidarebefordran är rätt inställd och att alternativet \"Tillåt endast anslutningar från det lokala nätverket\" är avstängt.</string>
 
     <string name="input_auth_code">Autentiseringskod</string>
     <string name="done">Klart</string>
@@ -357,6 +405,17 @@
         <item quantity="one">%d post</item>
         <item quantity="other">%d poster</item>
     </plurals>
+    <!-- In the library, how many artists a genre has. The placeholder is the number. -->
+    <plurals name="number_artists">
+        <item quantity="one">%d artist</item>
+        <item quantity="other">%d artister</item>
+    </plurals>
+    <!-- In the library grouped by artist and year, how many different years the albums under Various artists are from. The placeholder is the number. -->
+    <plurals name="number_years">
+        <item quantity="one">%d år</item>
+        <item quantity="other">%d år</item>
+    </plurals>
+
     <plurals name="songs_added">
         <item quantity="one">%d låt har lagts till i den aktuella spellistan</item>
         <item quantity="other">%d låtar har lagts till i den aktuella spellistan</item>
@@ -364,12 +423,16 @@
 
 
     <string name="repeat_off">Upprepa inte</string>
-    <string name="repeat_track">Upprepa låt</string>
-    <string name="repeat_album">Upprepa album</string>
-    <string name="repeat_playlist">Upprepa spellista</string>
+    <string name="repeat_track">Upprepa spåret</string>
+    <string name="repeat_album">Upprepa albumet</string>
+    <string name="repeat_playlist">Upprepa spellistan</string>
+    <!-- Repeat mode label: pauses after each track completes. -->
+    <string name="repeat_one_by_one">Stoppa efter varje spår</string>
+    <!-- Repeat mode label: plays only the beginning of each track. -->
+    <string name="repeat_intro">Spela början av varje spår</string>
     <string name="shuffle_off">Blanda inte</string>
-    <string name="shuffle_all">Blanda allt</string>
-    <string name="shuffle_inside_album">Blanda låtarna i detta album</string>
+    <string name="shuffle_all">Blanda alla</string>
+    <string name="shuffle_inside_album">Blanda spåren på det här albumet</string>
     <string name="shuffle_albums">Blanda album</string>
 
 
@@ -381,7 +444,7 @@
     <string name="permission_phone">Telefon: för att sänka Clementines volym under samtal.</string>
     <string name="permission_storage">Lagring: för att spara låtarna du hämtar.</string>
     <string name="not_local_network_title">Clementine nekade anslutningen</string>
-    <string name="not_local_network">Clementine tillåter bara anslutningar från sitt lokala nätverk. Om du vill ansluta utifrån, stäng av \"Tillåt endast anslutningar från det lokala nätverket\" under Nätverksfjärrkontroll i Clementines inställningar.</string>
+    <string name="not_local_network">Clementine tillåter bara anslutningar från det lokala nätverket. Om du vill ansluta utifrån kan du stänga av \"Tillåt endast anslutningar från det lokala nätverket\" under Nätverksfjärrkontroll i Clementines inställningar.</string>
     <string name="too_many_wrong_auth_codes_title">För många felaktiga autentiseringskoder</string>
     <!-- The placeholder is how long Clementine said to wait before it checks another auth
          code from this phone: "10 seconds", "1 minute", "3 minutes", "2 hours", or "a while" if it
@@ -492,6 +555,9 @@
     <string name="sync_keeping">Sparar %s på den här telefonen</string>
     <!-- Something kept on the phone, while Clementine makes the list of its songs. -->
     <string name="sync_preparing">Förbereder…</string>
+    <!-- The title of a notification, while the phone asks Clementine for changes someone made there
+         to what's kept on the phone. -->
+    <string name="sync_getting_changes">Hämtar ändringar från Clementine…</string>
     <!-- Something kept on the phone, while its songs download from Clementine: how many have, of
          how many there are to download, such as "Downloading 12 of 140 songs…". -->
     <plurals name="sync_downloading">
@@ -506,6 +572,12 @@
     <!-- How often something kept on the phone is updated from Clementine, short: each time the
          phone connects to it. -->
     <string name="sync_every_connect">Uppdateras vid varje anslutning</string>
+    <!-- When something kept on the phone was last updated from Clementine. The placeholder is a
+         relative time, such as "2 hours ago" or "yesterday". iOS and Android write it in their own
+         words, so the sentence must read right with it as it is. -->
+    <string name="sync_updated">Uppdaterades %s</string>
+    <!-- When something kept on the phone was last updated from Clementine: less than a minute ago. -->
+    <string name="sync_updated_just_now">Uppdaterades nyss</string>
     <!-- Heading in the Keep on this phone sheet, over how often what's kept is updated from
          Clementine. -->
     <string name="sync_update_it">Uppdatera innehållet</string>
@@ -526,17 +598,105 @@
     <!-- Menu item on something kept on the phone; asks first. -->
     <string name="sync_remove">Ta bort från den här telefonen…</string>
     <!-- Asks before removing something kept on the phone; the placeholder is its name. -->
-    <string name="sync_remove_confirm">Vill du ta bort %s från telefonen? Låtarna raderas om de inte också ingår i något annat du har sparat här.</string>
+    <string name="sync_remove_confirm">Vill du ta bort %s från telefonen? Låtarna tas bort från telefonen om de inte också ingår i något annat som du har sparat här.</string>
     <!-- The button that removes something kept on the phone, after asking. -->
     <string name="sync_remove_button">Ta bort</string>
     <!-- Something kept on the phone that Clementine doesn't have any more, such as a deleted
          playlist. Its songs stay on the phone. -->
     <string name="sync_gone">Finns inte längre i Clementine</string>
     <!-- Something kept on the phone whose sync was cut short, such as by losing the connection. -->
-    <string name="sync_failed">Synkroniseringen kunde inte slutföras. Appen försöker igen nästa gång du ansluter.</string>
+    <string name="sync_failed">Det gick inte att slutföra synkroniseringen. Appen försöker igen nästa gång du ansluter.</string>
     <!-- Button: plays, on the phone, the songs of something kept on it, in order. -->
     <string name="sync_play">Spela</string>
     <!-- Button: plays, on the phone, the songs of something kept on it, in random order. -->
     <string name="sync_shuffle">Blanda och spela</string>
 
-    </resources>
+    <!-- Pairing this device with Clementine, so that their connection is encrypted. "Network
+         Remote settings" names the page of Clementine's settings, and "Pair a device" a section of
+         it. -->
+    <!-- On the connect screen, beside a QR code icon and above the button that opens the camera: how to pair. -->
+    <string name="pairing_scan_hint">Det går snabbast och är säkrast att skanna koden under Nätverksfjärrkontroll i Clementines inställningar.</string>
+    <!-- Button on the connect screen: opens the camera, in the app, to scan Clementine's pairing code. -->
+    <string name="pairing_scan_code">Skanna koden</string>
+    <!-- Title of the screen showing the camera, to scan Clementine's pairing code. -->
+    <string name="pairing_scanner_title">Skanna koden i Clementine</string>
+    <!-- On the screen showing the camera: what to point it at. -->
+    <string name="pairing_scanner_hint">Rikta kameran mot koden för att parkoppla en enhet. Du hittar den under Nätverksfjärrkontroll i Clementines inställningar.</string>
+    <!-- On the screen showing the camera: the camera saw a QR code, but not one of Clementine's pairing codes. -->
+    <string name="pairing_scanner_not_a_code">Det här är ingen parkopplingskod för Clementine. Rikta kameran mot koden under Nätverksfjärrkontroll i Clementines inställningar.</string>
+    <!-- On the screen showing the camera, when this app isn't allowed to use it. -->
+    <string name="pairing_camera_denied">Clementine Remote har inte behörighet att använda kameran. Ge appen behörighet i appinställningarna för att skanna koden eller skriv in orden i stället.</string>
+    <!-- Button on the connect screen: pair with the Clementine at the address typed in, by typing the words it shows. -->
+    <string name="pairing_type_words">Skriv in orden</string>
+    <!-- Title of the question asked after scanning Clementine's pairing code. %1$s is the address, such as 192.168.1.20. -->
+    <string name="pairing_link_title">Vill du parkoppla med Clementine på %1$s?</string>
+    <!-- Text of the question asked after scanning Clementine's pairing code. -->
+    <string name="pairing_link_text">Du har skannat en parkopplingskod. Fortsätt bara om koden kommer från Clementine på din egen dator.</string>
+    <!-- Button: pair with Clementine. -->
+    <string name="pairing_pair">Parkoppla</string>
+    <!-- Title of the question asked after scanning the pairing code of a Clementine this device is already paired with. %1$s is the computer's name or address. -->
+    <string name="pairing_replace_title">Vill du ersätta den här enhetens parkoppling med %1$s?</string>
+    <!-- Text of the question asked after scanning the pairing code of a Clementine this device is already paired with. %1$s is the computer's name or address. -->
+    <string name="pairing_replace_text">Den här enheten är redan parkopplad med %1$s. Om du parkopplar på nytt med den här koden slutar den tidigare parkopplingen att fungera.</string>
+    <!-- Second paragraph of the same question. %1$s is the computer's name or address. -->
+    <string name="pairing_replace_only_if">Gör bara detta om Clementine på %1$s har bett dig att parkoppla igen.</string>
+    <!-- Button: pair again, replacing this device's pairing. -->
+    <string name="pairing_replace">Ersätt</string>
+    <!-- Title of the sheet where the pairing words are typed. %1$s is the computer's name or address. -->
+    <string name="pairing_words_title">Parkoppla med %1$s</string>
+    <!-- Text of the sheet where the pairing words are typed. -->
+    <string name="pairing_words_text">Skriv in de åtta orden för att parkoppla en enhet. Du hittar dem under Nätverksfjärrkontroll i Clementines inställningar.</string>
+    <!-- Heading over the eight boxes the pairing words are typed into. -->
+    <string name="pairing_code_label">Parkopplingskod</string>
+    <!-- Under the boxes the pairing words are typed into. -->
+    <string name="pairing_words_hint">Skriv ett ord i varje ruta. Tryck på mellanslag för att gå till nästa ruta eller klistra in alla åtta orden på en gång.</string>
+    <!-- For screen readers: one of the eight boxes the pairing words are typed into. %1$d is its number, from 1 to 8. -->
+    <string name="pairing_word_box">Ord %1$d</string>
+    <!-- Button on the sheet where the pairing words are typed: opens the camera, to scan Clementine's code. -->
+    <string name="pairing_scan_instead">Skanna koden i stället</string>
+    <!-- Shown while pairing with Clementine. -->
+    <string name="pairing_in_progress">Parkopplar med Clementine</string>
+    <!-- Title of the message shown when pairing didn't work. -->
+    <string name="pairing_failed_title">Det gick inte att parkoppla</string>
+    <!-- Pairing didn't work: nothing answered. %1$s is the address, such as 192.168.1.20. -->
+    <string name="pairing_cant_connect">Det gick inte att nå Clementine på %1$s. Kontrollera att Clementine körs och att den här enheten är ansluten till samma wifi-nätverk som datorn.</string>
+    <!-- Pairing didn't work: the words or the code were wrong, or used already. -->
+    <string name="pairing_code_not_taken">Clementine godtog inte koden. Kontrollera orden eller ta fram en ny kod under Nätverksfjärrkontroll i Clementines inställningar. Varje kod gäller i 10 minuter och kan bara användas en gång.</string>
+    <!-- Pairing didn't work: Clementine refused, as when its code has expired. -->
+    <string name="pairing_refused">Clementine nekade parkopplingen. Ta fram en ny kod under Nätverksfjärrkontroll i Clementines inställningar och försök igen.</string>
+    <!-- Pairing didn't work: a different Clementine answered than the one whose code was scanned. -->
+    <string name="pairing_other_server">En annan dator med Clementine svarade. Ingen parkoppling gjordes. Kontrollera att enheten är ansluten till samma wifi-nätverk som datorn där koden visas och skanna sedan koden igen.</string>
+    <!-- Something that isn't a pairing code Clementine made was opened as one. -->
+    <string name="pairing_bad_link">Den här versionen av appen kan inte använda parkopplingskoden. Gå till Nätverksfjärrkontroll i Clementines inställningar och skanna koden igen.</string>
+    <!-- No camera to scan Clementine's code with. -->
+    <string name="pairing_no_camera">Den här enheten saknar kamera. Skriv in orden i stället.</string>
+    <!-- Title of the message shown when what answered at a paired Clementine's address couldn't prove it's that Clementine. %1$s is the computer's name or address. -->
+    <string name="pairing_identity_changed_title">Identiteten för %1$s har ändrats</string>
+    <!-- Text of the same message. %1$s is the computer's name or address. -->
+    <string name="pairing_identity_changed_text">Clementine på %1$s har inte samma identitet som vid parkopplingen. Om du har installerat om Clementine på %1$s behöver du parkoppla igen.</string>
+    <!-- Title of the message shown when Clementine says this device was removed from its paired devices. %1$s is the computer's name or address. -->
+    <string name="pairing_removed_title">Borttagen från %1$s</string>
+    <!-- Text of the same message. %1$s is the computer's name or address. -->
+    <string name="pairing_removed_text">Den här enheten har tagits bort från listan över parkopplade enheter på %1$s. Parkoppla igen om du vill styra %1$s från den här enheten.</string>
+    <!-- Button: pair this device with Clementine again. -->
+    <string name="pairing_pair_again">Parkoppla igen</string>
+    <!-- Button: close the message without pairing again. -->
+    <string name="pairing_not_now">Inte nu</string>
+    <!-- Title of the sheet where the pairing words are typed, when this device was paired with that Clementine before. %1$s is the computer's name or address. -->
+    <string name="pairing_again_title">Parkoppla med %1$s igen</string>
+    <!-- Text of the same sheet. -->
+    <string name="pairing_again_text">Skriv in orden som visas under Nätverksfjärrkontroll i Clementines inställningar eller skanna koden med kameran.</string>
+
+    <!-- Shown with a padlock on the connection sheet when the connection to Clementine is encrypted. -->
+    <string name="encryption_encrypted">Krypterad</string>
+    <!-- Under "Encrypted" on the connection sheet. %1$s is the computer's name or address. -->
+    <string name="encryption_encrypted_text">Parkopplad med %1$s. Ingen annan i nätverket kan läsa eller ändra det som skickas.</string>
+    <!-- Shown with an open padlock on the connection sheet when the connection to Clementine isn't encrypted. -->
+    <string name="encryption_not_encrypted">Okrypterad</string>
+    <!-- Under "Not encrypted" on the connection sheet, when Clementine can encrypt once this device pairs with it. %1$s is the computer's name or address. -->
+    <string name="encryption_pairing_offered">Andra i nätverket kan se vad som skickas. Parkoppla med %1$s för att kryptera anslutningen.</string>
+    <!-- Under "Not encrypted" on the connection sheet, when Clementine can't encrypt. %1$s is the computer's name or address. -->
+    <string name="encryption_not_offered">Den här versionen av Clementine kan inte kryptera anslutningen. Uppdatera Clementine på %1$s för att kunna använda kryptering.</string>
+    <!-- For screen readers: the button at the top of the screen with the name of the computer Clementine is on, while the connection is encrypted. %s is the computer's name or address. -->
+    <string name="shell_connected_to_encrypted">Ansluten till %s via en krypterad förbindelse</string>
+</resources>
