@@ -51,7 +51,7 @@ jobs:
       - name: Check the listing
         run: uv run scripts/play_listing.py --check
 
-      - uses: google-github-actions/auth@v3.0.0
+      - uses: google-github-actions/auth@v3.1.0
         # Workload Identity Federation admits master alone.
         if: github.ref == 'refs/heads/master'
         with:
