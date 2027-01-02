@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.qspool.clementineremote.App
-import de.qspool.clementineremote.BuildConfig
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.Clementine
@@ -144,8 +143,6 @@ internal fun ConnectionSheetContent(
     encryption: RemoteRepository.Encryption?,
     actions: ConnectionActions,
     modifier: Modifier = Modifier,
-    /** Whether to say when the connection isn't encrypted: only with testing features, until pairing is released. */
-    showClear: Boolean = BuildConfig.TESTING_FEATURES,
 ) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Row(
@@ -181,7 +178,7 @@ internal fun ConnectionSheetContent(
             }
         }
 
-        encryption?.takeIf { it == RemoteRepository.Encryption.ENCRYPTED || showClear }?.let {
+        encryption?.let {
             EncryptionRow(it, stats.host, actions::onPair)
         }
 

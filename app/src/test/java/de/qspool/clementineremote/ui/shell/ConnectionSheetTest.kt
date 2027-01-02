@@ -44,15 +44,15 @@ class ConnectionSheetTest {
 
     private val stats = ConnectionStats("zem", "192.168.1.20", 5500, "1.5", uptime = "00:12:41", traffic = null)
 
-    private fun show(encryption: Encryption?, showClear: Boolean = true) = compose.setContent {
+    private fun show(encryption: Encryption?) = compose.setContent {
         ClementineTheme(dynamicColor = false) {
-            ConnectionSheetContent(stats, encryption, actions, showClear = showClear)
+            ConnectionSheetContent(stats, encryption, actions)
         }
     }
 
     @Test
     fun saysWhenEncrypted() {
-        show(Encryption.ENCRYPTED, showClear = false)
+        show(Encryption.ENCRYPTED)
 
         compose.onNodeWithText("Encrypted").assertIsDisplayed()
         compose.onNodeWithText("Paired with zem. Nothing else on your network can read or change what's sent.").assertIsDisplayed()
@@ -77,13 +77,5 @@ class ConnectionSheetTest {
         compose.onNodeWithText("This version of Clementine can't encrypt the connection. Update Clementine on zem to encrypt it.")
             .assertIsDisplayed()
         compose.onNodeWithTag("btnPair").assertDoesNotExist()
-    }
-
-    @Test
-    fun saysNothingAboutTheClearUntilPairingIsReleased() {
-        show(Encryption.PAIRING_OFFERED, showClear = false)
-
-        compose.onNodeWithTag("cnEncryption").assertDoesNotExist()
-        compose.onNodeWithTag("cnHost").assertIsDisplayed()
     }
 }

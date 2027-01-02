@@ -73,12 +73,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Pairing codes scanned with the camera open the app through this link. Only in builds with
-             testing features until pairing is released: elsewhere the alias is disabled, so the
-             link opens nothing. -->
+        <!-- Pairing codes scanned with the camera open the app through this link. -->
         <activity-alias android:name=".ui.PairingLinkActivity"
                         android:targetActivity=".ui.ConnectActivity"
-                        android:enabled="@bool/testing_features"
                         android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

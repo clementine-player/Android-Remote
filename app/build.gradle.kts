@@ -91,7 +91,7 @@ android {
     buildTypes {
         debug {
             buildConfigField("boolean", "TESTING_FEATURES", "true")
-            // For the manifest: links that open features still being built go nowhere without them.
+            // For the manifest: parts only features still being built need are disabled without them.
             resValue("bool", "testing_features", "true")
         }
         release {

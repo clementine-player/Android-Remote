@@ -150,6 +150,20 @@ class PairedConnectionTest {
     }
 
     @Test
+    fun aClementineOnlyForPairedDevicesOffersToPair() {
+        val controller = activity()
+        disconnect(controller, ReasonDisconnect.Not_Authenticated)
+        assertEquals(ConnectDialog.PairingNeeded("192.168.1.20", 5500, "zem"), dialog(controller))
+    }
+
+    @Test
+    fun aWrongAuthCodeStillAsksForTheCode() {
+        val controller = activity()
+        disconnect(controller, ReasonDisconnect.Wrong_Auth_Code)
+        assertEquals(ConnectDialog.AuthCode, dialog(controller))
+    }
+
+    @Test
     fun removedMeansNothingWithoutAPairing() {
         val controller = activity()
         disconnect(controller, ReasonDisconnect.Device_Forgotten)

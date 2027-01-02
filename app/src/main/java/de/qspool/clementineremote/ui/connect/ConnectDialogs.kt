@@ -1,6 +1,7 @@
 package de.qspool.clementineremote.ui.connect
 
 import android.Manifest
+import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -77,6 +78,9 @@ sealed interface ConnectDialog {
     /** The Clementine [name] at [host] and [port] says this device was removed from its paired devices. */
     data class Removed(val host: String, val port: Int, val name: String) : ConnectDialog
 
+    /** The Clementine [name] at [host] and [port] only allows paired devices, and this one isn't. */
+    data class PairingNeeded(val host: String, val port: Int, val name: String) : ConnectDialog
+
     /**
      * A pairing code was scanned: pair with the Clementine it's from? With [replacing], the name
      * of that Clementine, this device is paired with it already, and pairing again replaces that.
@@ -124,24 +128,34 @@ internal fun ConnectDialogs(
                 actions.onScanCode()
             },
         )
-        is ConnectDialog.IdentityChanged -> PairAgainDialog(
+        is ConnectDialog.IdentityChanged -> PairingPromptDialog(
             title = stringResource(R.string.pairing_identity_changed_title, dialog.name),
             text = stringResource(R.string.pairing_identity_changed_text, dialog.name),
             // Not pairing again is the safer answer here, so it's the one that stands out.
-            pairAgainStandsOut = false,
+            pairStandsOut = false,
             onDismiss = onDismiss,
         ) {
             onDismiss()
             actions.onPairAgain(dialog.host, dialog.port, dialog.name)
         }
-        is ConnectDialog.Removed -> PairAgainDialog(
+        is ConnectDialog.Removed -> PairingPromptDialog(
             title = stringResource(R.string.pairing_removed_title, dialog.name),
             text = stringResource(R.string.pairing_removed_text, dialog.name),
-            pairAgainStandsOut = true,
+            pairStandsOut = true,
             onDismiss = onDismiss,
         ) {
             onDismiss()
             actions.onPairAgain(dialog.host, dialog.port, dialog.name)
+        }
+        is ConnectDialog.PairingNeeded -> PairingPromptDialog(
+            title = stringResource(R.string.pairing_needed_title, dialog.name),
+            text = stringResource(R.string.pairing_needed_text, dialog.name),
+            pairLabel = R.string.pairing_pair,
+            pairStandsOut = true,
+            onDismiss = onDismiss,
+        ) {
+            onDismiss()
+            actions.onPair(dialog.host, dialog.port, dialog.name)
         }
         is ConnectDialog.PairFromLink -> PairFromLinkDialog(dialog, onDismiss) {
             onDismiss()
@@ -300,26 +314,27 @@ private fun PairFromLinkDialog(dialog: ConnectDialog.PairFromLink, onDismiss: ()
     )
 }
 
-/** Something changed about a pairing: offers to pair again, or not now. */
+/** Something changed about a pairing, or Clementine needs one: offers to pair, or not now. */
 @Composable
-private fun PairAgainDialog(
+private fun PairingPromptDialog(
     title: String,
     text: String,
-    pairAgainStandsOut: Boolean,
+    pairStandsOut: Boolean,
     onDismiss: () -> Unit,
-    onPairAgain: () -> Unit,
+    @StringRes pairLabel: Int = R.string.pairing_pair_again,
+    onPair: () -> Unit,
 ) {
-    val pairAgain = @Composable {
-        val label = @Composable { Text(stringResource(R.string.pairing_pair_again)) }
-        if (pairAgainStandsOut) {
-            Button(onClick = onPairAgain, modifier = Modifier.testTag("btnPairAgain"), content = { label() })
+    val pair = @Composable {
+        val label = @Composable { Text(stringResource(pairLabel)) }
+        if (pairStandsOut) {
+            Button(onClick = onPair, modifier = Modifier.testTag("btnPairAgain"), content = { label() })
         } else {
-            TextButton(onClick = onPairAgain, modifier = Modifier.testTag("btnPairAgain"), content = { label() })
+            TextButton(onClick = onPair, modifier = Modifier.testTag("btnPairAgain"), content = { label() })
         }
     }
     val notNow = @Composable {
         val label = @Composable { Text(stringResource(R.string.pairing_not_now)) }
-        if (pairAgainStandsOut) {
+        if (pairStandsOut) {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("btnNotNow"), content = { label() })
         } else {
             Button(onClick = onDismiss, modifier = Modifier.testTag("btnNotNow"), content = { label() })
@@ -330,8 +345,8 @@ private fun PairAgainDialog(
         title = { Text(title) },
         text = { Text(text, Modifier.verticalScroll(rememberScrollState()).testTag("pairAgainText")) },
         // The button that stands out goes last, where Material puts the confirming one.
-        confirmButton = if (pairAgainStandsOut) pairAgain else notNow,
-        dismissButton = if (pairAgainStandsOut) notNow else pairAgain,
+        confirmButton = if (pairStandsOut) pair else notNow,
+        dismissButton = if (pairStandsOut) notNow else pair,
     )
 }
 

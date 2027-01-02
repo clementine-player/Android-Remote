@@ -172,9 +172,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
             takePlayOnPhone(intent)
             takePairingLink(intent)
         }
-        if (BuildConfig.TESTING_FEATURES) {
-            readPairingWords()
-        }
+        readPairingWords()
 
         setContent {
             ClementineTheme(darkTheme = isSystemInDarkTheme(), dynamicColor = false) {
@@ -194,11 +192,11 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
 
     /**
      * A pairing code scanned with the camera opens the app with its link: ask before pairing, as
-     * anything can show a code. Only with testing features, until pairing is released.
+     * anything can show a code.
      */
     private fun takePairingLink(intent: Intent) {
         val uri = intent.data
-        if (!BuildConfig.TESTING_FEATURES || intent.action != Intent.ACTION_VIEW || uri?.scheme != PairingLink.SCHEME) {
+        if (intent.action != Intent.ACTION_VIEW || uri?.scheme != PairingLink.SCHEME) {
             return
         }
         // Not connecting to the last Clementine while asking: this may be another.
@@ -243,6 +241,10 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         }
         val name = serverName?.takeIf { state.servers.value.any { it.name == serverName && it.host == host } } ?: host
         state.showDialog(ConnectDialog.PairByWords(host, port(), name))
+    }
+
+    override fun onPair(host: String, port: Int, name: String) {
+        state.showDialog(ConnectDialog.PairByWords(host, port, name))
     }
 
     override fun onPairAgain(host: String, port: Int, name: String) {
@@ -784,15 +786,19 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         )
     }
 
-    /** Clementine closed the connection; if for the auth code, ask for it. */
+    /** Clementine closed the connection; if for the auth code, ask for it, and if for pairing, offer to. */
     fun disconnected(clementineMessage: ClementineMessage) {
         if (!clementineMessage.isErrorMessage) {
             // Clementine answered, so it was found.
             autoConnectTarget = null
             failedAutoConnectTarget = null
             val reason = clementineMessage.message.responseDisconnect.reasonDisconnect
-            if (reason == ReasonDisconnect.Wrong_Auth_Code || reason == ReasonDisconnect.Not_Authenticated) {
+            if (reason == ReasonDisconnect.Wrong_Auth_Code) {
                 state.showDialog(ConnectDialog.AuthCode)
+            } else if (reason == ReasonDisconnect.Not_Authenticated) {
+                // Clementine only allows paired devices, and this one connected in the clear.
+                val host = state.host.value
+                state.showDialog(ConnectDialog.PairingNeeded(host, port(), nameOf(host)))
             } else if (reason == ReasonDisconnect.Device_Forgotten) {
                 deviceForgotten()
             } else if (reason == ReasonDisconnect.Not_Local_Network) {
@@ -836,7 +842,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
                 connectOnResume = true
             } else {
                 doAutoConnect = false
-                if (BuildConfig.TESTING_FEATURES && data?.getBooleanExtra(EXTRA_PAIR, false) == true) {
+                if (data?.getBooleanExtra(EXTRA_PAIR, false) == true) {
                     // Pair from the connection sheet: with the Clementine just left.
                     onPairByWords()
                 } else {
