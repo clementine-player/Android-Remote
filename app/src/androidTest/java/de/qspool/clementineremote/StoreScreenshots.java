@@ -264,6 +264,26 @@ public class StoreScreenshots {
     }
 
     /**
+     * Opens "Enter the address" and taps Connect once the sheet and soft keyboard have settled,
+     * retrying if the button moved while animating into place.
+     */
+    private void connectFromAddressSheet() {
+        waitFor(tag("btnEnterAddress")).click();
+        waitFor(tag("btnConnect"));
+        for (int attempt = 1; ; attempt++) {
+            mDevice.waitForIdle();
+            UiObject2 connect = mDevice.findObject(tag("btnConnect"));
+            if (connect != null) {
+                connect.click();
+            }
+            if (mDevice.wait(Until.gone(tag("enterAddressSheet")), 3000)) {
+                return;
+            }
+            assertTrue("Could not tap Connect in the address sheet", attempt < 3);
+        }
+    }
+
+    /**
      * The player on a foldable emulator, light and dark, in the posture scripts/fold_screenshots.sh
      * has put it in, given as the {@code posture} instrumentation argument (outer, inner or
      * half_open); for pull requests, not the store listing. Skipped without it.
@@ -276,8 +296,7 @@ public class StoreScreenshots {
         mContext.startActivity(new Intent(mContext, ConnectActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         dismissNotResponding();
-        waitFor(tag("btnEnterAddress")).click();
-        waitFor(tag("btnConnect")).click();
+        connectFromAddressSheet();
         waitFor(tag("navQueue"));
         play("Clair de lune");
         SystemClock.sleep(SETTLE_MILLIS);
@@ -297,8 +316,7 @@ public class StoreScreenshots {
         waitFor(tag("btnEnterAddress"));
         screenshot("6_connect");
 
-        mDevice.findObject(tag("btnEnterAddress")).click();
-        waitFor(tag("btnConnect")).click();
+        connectFromAddressSheet();
         // Connected: the queue shows.
         waitFor(tag("navQueue"));
 

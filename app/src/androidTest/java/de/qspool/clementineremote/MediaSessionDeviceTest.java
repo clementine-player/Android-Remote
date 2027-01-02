@@ -124,10 +124,17 @@ public class MediaSessionDeviceTest {
                 Until.findObject(By.res("btnEnterAddress")), 10_000);
         if (enterAddress != null) {
             enterAddress.click();
-            UiObject2 connect = mDevice.wait(
-                    Until.findObject(By.res("btnConnect")), 10_000);
-            if (connect != null) {
-                connect.click();
+            if (mDevice.wait(Until.hasObject(By.res("btnConnect")), 10_000)) {
+                for (int attempt = 1; attempt <= 3; attempt++) {
+                    mDevice.waitForIdle();
+                    UiObject2 connect = mDevice.findObject(By.res("btnConnect"));
+                    if (connect != null) {
+                        connect.click();
+                    }
+                    if (mDevice.wait(Until.gone(By.res("enterAddressSheet")), 3_000)) {
+                        break;
+                    }
+                }
             }
         }
         assertNotNull("Not connected", mDevice.wait(
