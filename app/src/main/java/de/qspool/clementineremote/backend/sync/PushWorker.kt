@@ -15,6 +15,7 @@ import androidx.work.workDataOf
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.downloader.DownloadNetwork
+import de.qspool.clementineremote.backend.mdns.PairedClementineSearch
 import de.qspool.clementineremote.backend.pairing.PairingStore
 import de.qspool.clementineremote.backend.push.Pushes
 import kotlinx.coroutines.Dispatchers
@@ -22,9 +23,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * Runs for a push from Clementine: connects to the Clementine that sent it, wherever it last
- * answered, takes the changes to what's kept that are waiting there, answers them, and then syncs
- * if Download over allows the network. If Clementine isn't reachable, as away from home, it pushes
- * again later.
+ * answered, or else wherever it's found on the network now, takes the changes to what's kept that
+ * are waiting there, answers them, and then syncs if Download over allows the network. If
+ * Clementine isn't reachable, as away from home, it pushes again later.
  */
 class PushWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
 
@@ -66,17 +67,28 @@ class PushWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
         }
     }
 
-    private fun connect(serverId: String): BackgroundConnection? {
+    private suspend fun connect(serverId: String): BackgroundConnection? {
         val last = BackgroundSync.lastClementine(App.getPreferences())
-        val addresses = addressesToTry(
+        val known = addressesToTry(
             PairingStore(applicationContext).addressesOf(serverId), last?.let { it.host to it.port })
+        val authCode = last?.authCode ?: 0
+        connectAtFirst(known, serverId, authCode)?.let { return it }
+        if (isStopped) return null
+        // Its address may have changed.
+        val found = PairedClementineSearch.find(applicationContext, serverId).filter { it !in known }
+        connectAtFirst(found, serverId, authCode)?.let { return it }
+        Log.i(TAG, "The Clementine that pushed isn't reachable")
+        return null
+    }
+
+    /** A connection to the Clementine [serverId] at the first of [addresses] it answers at. */
+    private fun connectAtFirst(addresses: List<Pair<String, Int>>, serverId: String, authCode: Int): BackgroundConnection? {
         for ((host, port) in addresses) {
             if (isStopped) return null
-            val connection = BackgroundConnection.open(host, port, last?.authCode ?: 0) ?: continue
+            val connection = BackgroundConnection.open(host, port, authCode) ?: continue
             if (BackgroundSync.isTheOneToSync(connection.info, serverId)) return connection
             connection.close()
         }
-        Log.i(TAG, "The Clementine that pushed isn't reachable")
         return null
     }
 
