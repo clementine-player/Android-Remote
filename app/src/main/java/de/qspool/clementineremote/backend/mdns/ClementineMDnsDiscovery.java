@@ -69,7 +69,13 @@ public class ClementineMDnsDiscovery {
     // up its own JmDNS sockets and lock if superseded or stopped mid-setup.
     private int mSessionGeneration = 0;
 
-    private final String mDnsType = "_clementine._tcp.local.";
+    /** The type of service Clementine publishes. */
+    public static final String SERVICE_TYPE = "_clementine._tcp.local.";
+
+    /** The TXT record key of the tag of Clementine's server id. */
+    public static final String SERVER_ID_TAG = "sid";
+
+    private final String mDnsType = SERVICE_TYPE;
 
     /** Written by jmDNS threads and read on the UI thread. */
     private final List<ServiceInfo> mServices = new CopyOnWriteArrayList<>();
@@ -450,6 +456,31 @@ public class ClementineMDnsDiscovery {
                 mServices.remove(service);
             }
         }
+    }
+
+    /**
+     * The address to reach a Clementine at: IPv4, then routable or unique local IPv6, then
+     * link-local IPv6, which needs a scope ID. Null if it has none.
+     */
+    public static String hostOf(ServiceInfo service) {
+        InetAddress address = null;
+        Inet4Address[] ipv4 = service.getInet4Addresses();
+        Inet6Address[] ipv6 = service.getInet6Addresses();
+        if (ipv4.length > 0) {
+            address = ipv4[0];
+        } else {
+            for (Inet6Address candidate : ipv6) {
+                if (!candidate.isLinkLocalAddress()) {
+                    address = candidate;
+                    break;
+                }
+            }
+            if (address == null && ipv6.length > 0) {
+                address = ipv6[0];
+            }
+        }
+        String host = address != null ? address.getHostAddress() : null;
+        return host == null || host.trim().isEmpty() ? null : host;
     }
 
     /**

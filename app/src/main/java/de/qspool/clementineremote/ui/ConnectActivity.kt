@@ -39,6 +39,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.viewModels
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +76,7 @@ import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ReasonDisconnect
 import de.qspool.clementineremote.backend.push.Pushes
+import de.qspool.clementineremote.ui.connect.AutoConnectTarget
 import de.qspool.clementineremote.ui.connect.ConnectActions
 import de.qspool.clementineremote.ui.connect.ConnectDialog
 import de.qspool.clementineremote.ui.connect.ConnectScreen
@@ -115,10 +117,10 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     private var playOnPhoneOnResume = false
 
     /**
-     * While auto-connecting, the network name of the Clementine being connected to, to look for
-     * on the network if its saved address doesn't work.
+     * While auto-connecting, the Clementine being connected to, to look for on the network if its
+     * saved address doesn't work.
      */
-    private var autoConnectName: String? = null
+    private var autoConnectTarget: AutoConnectTarget? = null
 
     /** Whether connecting was canceled: what the attempt says afterwards isn't shown. */
     private var canceled = false
@@ -128,6 +130,9 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
 
     /** `(host, port)` that already failed during this auto-connect pass, to avoid silent loops. */
     private var failedAutoConnectTarget: Pair<String, Int>? = null
+
+    /** Whether it failed the handshake, rather than not answering. */
+    private var failedAutoConnectHandshake = false
 
     // Reusable Runnable references so handler.removeCallbacks() cancels pending delayed retries.
     private val autoConnectRunnable = Runnable { autoConnect() }
@@ -260,11 +265,16 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
      * offer to pair again. Nothing is forgotten, and the clear is never tried instead.
      */
     fun identityChanged() {
-        autoConnectName = null
-        failedAutoConnectTarget = null
         if (isFinishing || canceled) {
             return
         }
+        // While auto-connecting, another computer may have taken the saved address: look for
+        // this one on the network by its tag instead, as when nothing answers there.
+        if (waitForDiscovery(handshakeFailed = true)) {
+            return
+        }
+        autoConnectTarget = null
+        failedAutoConnectTarget = null
         val host = state.host.value
         state.showDialog(ConnectDialog.IdentityChanged(host, port(), nameOf(host)))
     }
@@ -306,7 +316,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
             return
         }
         handler.removeCallbacks(autoConnectRunnable)
-        autoConnectName = null
+        autoConnectTarget = null
         canceled = false
         pairingJob?.cancel()
         state.showProgress(R.string.pairing_in_progress)
@@ -557,13 +567,13 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     }
 
     override fun onSettings() {
-        autoConnectName = null
+        autoConnectTarget = null
         startActivity(Intent(this, ClementineSettings::class.java))
         doAutoConnect = false
     }
 
     override fun onCancel() {
-        autoConnectName = null
+        autoConnectTarget = null
         canceled = true
         // A pairing handshake under way can't be stopped, but what it says is ignored.
         pairingJob?.cancel()
@@ -610,7 +620,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
 
     /** Plays what's on this phone, without Clementine: the app, on the On this phone tab. */
     private fun openOnPhone() {
-        autoConnectName = null
+        autoConnectTarget = null
         stopDiscovery()
         @Suppress("DEPRECATION")
         startActivityForResult(
@@ -647,7 +657,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
             return
         }
 
-        autoConnectName = null
+        autoConnectTarget = null
         canceled = false
         val ip = state.host.value
         knownIps.add(ip)
@@ -692,7 +702,8 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
                 }
             }
 
-            override fun onServiceDisconnected(name: ComponentName) {
+            // Nullable: Robolectric passes null when a second connect unbinds the first bind.
+            override fun onServiceDisconnected(name: ComponentName?) {
                 if (pendingServiceConnection === this) {
                     pendingServiceConnection = null
                 }
@@ -707,7 +718,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
 
     /** Connected to Clementine: open the player. */
     fun showPlayerDialog() {
-        autoConnectName = null
+        autoConnectTarget = null
         failedAutoConnectTarget = null
         stopDiscovery()
         @Suppress("DEPRECATION")
@@ -724,17 +735,10 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         if (isFinishing || canceled) {
             return
         }
-        // Only wait for mDNS discovery when local-network searching is actually active; otherwise
-        // fail immediately so a denied local-network permission shows its explanation dialog.
-        if (autoConnectName != null && state.searching.value) {
-            failedAutoConnectTarget = state.host.value to port()
-            // Not at its saved address: look for it on the network by name instead. Delayed, so
-            // the service has time to stop.
-            handler.removeCallbacks(retryDiscoveryRunnable)
-            handler.postDelayed(retryDiscoveryRunnable, AUTO_CONNECT_DELAY_MILLIS)
+        if (waitForDiscovery(handshakeFailed = false)) {
             return
         }
-        autoConnectName = null
+        autoConnectTarget = null
         failedAutoConnectTarget = null
         // WifiManager is null on devices without Wi-Fi hardware (e.g., Ethernet-only TV boxes).
         val wifi = applicationContext.getSystemService(WifiManager::class.java)
@@ -752,9 +756,26 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         )
     }
 
+    /**
+     * While auto-connecting, the saved address failed: looks for the Clementine on the network
+     * instead, and says nothing yet. Only when local-network searching is actually active;
+     * otherwise fails at once, so that a denied local-network permission shows its explanation.
+     */
+    private fun waitForDiscovery(handshakeFailed: Boolean): Boolean {
+        if (autoConnectTarget == null || !state.searching.value) {
+            return false
+        }
+        failedAutoConnectTarget = state.host.value to port()
+        failedAutoConnectHandshake = handshakeFailed
+        // Delayed, so the service has time to stop.
+        handler.removeCallbacks(retryDiscoveryRunnable)
+        handler.postDelayed(retryDiscoveryRunnable, AUTO_CONNECT_DELAY_MILLIS)
+        return true
+    }
+
     /** Clementine speaks an older protocol: it needs updating. */
     fun oldProtoVersion() {
-        autoConnectName = null
+        autoConnectTarget = null
         state.showDialog(
             ConnectDialog.Message(
                 getString(R.string.error_versions),
@@ -767,7 +788,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     fun disconnected(clementineMessage: ClementineMessage) {
         if (!clementineMessage.isErrorMessage) {
             // Clementine answered, so it was found.
-            autoConnectName = null
+            autoConnectTarget = null
             failedAutoConnectTarget = null
             val reason = clementineMessage.message.responseDisconnect.reasonDisconnect
             if (reason == ReasonDisconnect.Wrong_Auth_Code || reason == ReasonDisconnect.Not_Authenticated) {
@@ -818,30 +839,53 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
                 if (BuildConfig.TESTING_FEATURES && data?.getBooleanExtra(EXTRA_PAIR, false) == true) {
                     // Pair from the connection sheet: with the Clementine just left.
                     onPairByWords()
+                } else {
+                    watchForNewAddress()
                 }
             }
         }
     }
 
+    /**
+     * Back from the player, which lost its connection: if that was to a paired Clementine, waits
+     * for it to turn up on the network at another address, as when its computer's address
+     * changed, and connects to it there. Not at the address just lost, so that a Clementine still
+     * there that closed the connection isn't connected to again.
+     */
+    @VisibleForTesting
+    internal fun watchForNewAddress() {
+        if (App.ClementineConnection?.isConnected == true) {
+            return
+        }
+        val host = preferences.getString(SharedPreferencesKeys.SP_KEY_IP, null)?.takeIf { it.isNotEmpty() } ?: return
+        val serverId = pairingStore.pairingAt(host, port())?.serverId ?: return
+        failedAutoConnectTarget = null
+        autoConnectTarget = AutoConnectTarget(name = null, serverId, notAt = host to port())
+    }
+
     /** The Clementines found on the network changed. */
     fun serviceFound() {
         val servers = discovery?.services.orEmpty().mapNotNull { service ->
-            // Prefer IPv4, then routable/ULA IPv6 over link-local IPv6 (which needs a scope ID).
-            val addr = service.inet4Addresses.firstOrNull()
-                ?: service.inet6Addresses.firstOrNull { !it.isLinkLocalAddress }
-                ?: service.inet6Addresses.firstOrNull()
-            addr?.hostAddress?.takeIf { it.isNotBlank() }?.let { Server(service.name, it, service.port) }
+            val tag = service.getPropertyString(ClementineMDnsDiscovery.SERVER_ID_TAG)?.takeIf { it.isNotEmpty() }
+            ClementineMDnsDiscovery.hostOf(service)?.let { Server(service.name, it, service.port, tag) }
                 // A paired Clementine that turned up at a new address is reached inside TLS there.
-                ?.also { PairedConnections.foundOnNetwork(this, service.getPropertyString("sid"), it.host, it.port) }
+                ?.also { PairedConnections.foundOnNetwork(this, tag, it.host, it.port) }
         }
+        serversFound(servers)
+    }
+
+    /** [servers] are the Clementines on the network now. */
+    @VisibleForTesting
+    internal fun serversFound(servers: List<Server>) {
         state.setServers(servers)
         autoConnect(servers)
     }
 
     /**
      * With auto-connect on, connects to the Clementine last connected to at its saved address, as
-     * that's quickest when the address hasn't changed. If it can't be reached there and it was
-     * picked from the network, it's looked for there by name instead.
+     * that's quickest when the address hasn't changed. If it can't be reached there, it's looked
+     * for on the network: by the tag of its server id if this phone is paired with it, or by name
+     * if it was picked from the network.
      */
     private fun autoConnect() {
         val ip = preferences.getString(SharedPreferencesKeys.SP_KEY_IP, null)
@@ -852,10 +896,13 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         }
         failedAutoConnectTarget = null
         val name = preferences.getString(SharedPreferencesKeys.SP_KEY_NAME, null)?.ifEmpty { null }
+        val serverId = pairingStore.pairingAt(ip, port())?.serverId
         state.setHost(ip)
         serverName = name
         connect()
-        autoConnectName = name
+        if (name != null || serverId != null) {
+            autoConnectTarget = AutoConnectTarget(name, serverId)
+        }
     }
 
     /**
@@ -864,8 +911,8 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
      * for it to time out; [noConnection] then connects to the new address.
      */
     private fun autoConnect(servers: List<Server>) {
-        val name = autoConnectName ?: return
-        val server = servers.firstOrNull { it.name == name } ?: return
+        val target = autoConnectTarget ?: return
+        val server = servers.firstOrNull(target::matches) ?: return
         if (isFinishing || App.ClementineConnection?.isConnected == true) {
             return
         }
@@ -878,9 +925,9 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         }
         // Avoid retrying if mDNS resolved the exact (host, port) that just failed this pass.
         if (failedAutoConnectTarget == (server.host to server.port)) {
-            autoConnectName = null
+            autoConnectTarget = null
             failedAutoConnectTarget = null
-            noConnection()
+            if (failedAutoConnectHandshake) identityChanged() else noConnection()
             return
         }
         onServer(server)
