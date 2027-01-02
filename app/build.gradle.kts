@@ -134,6 +134,9 @@ android {
             // Robolectric's Android 36 runtime reaches into JDK internals.
             test.jvmArgs("--add-exports=java.base/jdk.internal.access=ALL-UNNAMED",
                     "--add-opens=java.base/java.io=ALL-UNNAMED")
+            // Every test runs in one JVM, whose default 512 MB heap ran out decoding a drawable
+            // once the suite passed about 620 Robolectric tests.
+            test.maxHeapSize = "2g"
             test.testLogging {
                 events("failed")
                 exceptionFormat = TestExceptionFormat.FULL

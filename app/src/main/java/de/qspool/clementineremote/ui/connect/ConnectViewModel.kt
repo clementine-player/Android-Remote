@@ -6,8 +6,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** A Clementine found on the network. */
-data class Server(val name: String, val host: String, val port: Int)
+/**
+ * A Clementine found on the network, with the tag of its server id if it publishes one (the
+ * Zeroconf `sid`).
+ */
+data class Server(val name: String, val host: String, val port: Int, val tag: String? = null)
 
 /**
  * The connect screen's state. [de.qspool.clementineremote.ui.ConnectActivity] still does the

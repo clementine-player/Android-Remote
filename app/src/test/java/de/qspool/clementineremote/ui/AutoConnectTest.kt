@@ -9,8 +9,13 @@ import de.qspool.clementineremote.App
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.Clementine
 import de.qspool.clementineremote.backend.ClementineService
+import de.qspool.clementineremote.backend.pairing.Pairing
+import de.qspool.clementineremote.backend.pairing.PairingStore
+import de.qspool.clementineremote.backend.pairing.PskSocket
+import de.qspool.clementineremote.backend.pairing.RemoteKeys
 import de.qspool.clementineremote.ui.connect.ConnectDialog
 import de.qspool.clementineremote.ui.connect.ConnectViewModel
+import de.qspool.clementineremote.ui.connect.Server
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,7 +34,7 @@ import java.time.Duration
 /**
  * Auto-connect tries the saved address straight away. If a Clementine picked from the network
  * isn't there, it says nothing, to look for it by name instead; an address typed in says it
- * couldn't connect.
+ * couldn't connect. A paired Clementine is looked for by the tag of its server id.
  */
 @RunWith(RobolectricTestRunner::class)
 class AutoConnectTest {
@@ -59,6 +64,7 @@ class AutoConnectTest {
     private fun start(name: String): ConnectViewModel {
         App.getPreferences().edit(commit = true) {
             putString(SharedPreferencesKeys.SP_KEY_IP, "10.0.0.5")
+            putString(SharedPreferencesKeys.SP_KEY_PORT, "5500")
             putString(SharedPreferencesKeys.SP_KEY_NAME, name)
         }
         val controller = Robolectric.buildActivity(ConnectActivity::class.java).setup()
@@ -133,5 +139,93 @@ class AutoConnectTest {
         controller.restart().resume()
         idle()
         assertTrue(state.isConnecting)
+    }
+
+    /** Paired with zem at the saved address, as pairing by QR code or words leaves it: no name. */
+    private fun pairZem() {
+        val store = PairingStore(RuntimeEnvironment.getApplication())
+        store.put(Pairing("zem-id", "AAAAAAAAAAAAAAAAAAAAAA", ByteArray(32), PskSocket.X25519MLKEM768))
+        store.rememberAddress("zem-id", "10.0.0.5", 5500)
+    }
+
+    private val zemTag = RemoteKeys.zeroconfTag("zem-id")
+
+    private fun found(vararg servers: Server) {
+        controller!!.get().serversFound(servers.toList())
+        idle()
+    }
+
+    @Test
+    fun findsAPairedClementineByItsTagAtANewAddress() {
+        pairZem()
+        val state = start(name = "")
+        fail()
+        assertNull(state.dialog.value)
+
+        found(Server("marvin", "10.0.0.7", 5500, RemoteKeys.zeroconfTag("marvin-id")), Server("zem", "10.0.0.9", 5500, zemTag))
+        assertTrue(state.isConnecting)
+        assertEquals("10.0.0.9", state.host.value)
+        // Found on the network, so known by its name from now on too.
+        assertEquals("zem", App.getPreferences().getString(SharedPreferencesKeys.SP_KEY_NAME, null))
+    }
+
+    @Test
+    fun doesNotTakeAnotherTagForAPairedClementineWithTheSameName() {
+        pairZem()
+        val state = start(name = "zem")
+        fail()
+
+        found(Server("zem", "10.0.0.9", 5500, RemoteKeys.zeroconfTag("marvin-id")))
+        assertFalse(state.isConnecting)
+        assertEquals("10.0.0.5", state.host.value)
+    }
+
+    /** Another computer took the saved address, and zem turned up at another. */
+    @Test
+    fun looksForAPairedClementineElsewhereWhenTheHandshakeFails() {
+        pairZem()
+        val state = start(name = "")
+        controller!!.get().run {
+            connectionEnded()
+            identityChanged()
+        }
+        idle()
+        assertNull(state.dialog.value)
+
+        found(Server("zem", "10.0.0.9", 5500, zemTag))
+        assertTrue(state.isConnecting)
+        assertEquals("10.0.0.9", state.host.value)
+    }
+
+    /** What failed the handshake was zem's address as published: say its identity changed. */
+    @Test
+    fun saysTheIdentityChangedWhenItIsStillAtTheAddressThatFailed() {
+        pairZem()
+        val state = start(name = "")
+        controller!!.get().run {
+            connectionEnded()
+            identityChanged()
+        }
+        idle()
+
+        found(Server("zem", "10.0.0.5", 5500, zemTag))
+        assertTrue(state.dialog.value is ConnectDialog.IdentityChanged)
+    }
+
+    /** Back from the player, which lost its connection to zem. */
+    @Test
+    fun afterLosingAPairedClementineConnectsToItAtANewAddress() {
+        pairZem()
+        App.getPreferences().edit(commit = true) { putBoolean(SharedPreferencesKeys.SP_KEY_AC, false) }
+        val state = start(name = "zem")
+        controller!!.get().watchForNewAddress()
+
+        // Still at the address just lost: not connected to again, as it may have closed the connection.
+        found(Server("zem", "10.0.0.5", 5500, zemTag))
+        assertFalse(state.isConnecting)
+
+        found(Server("zem", "10.0.0.9", 5500, zemTag))
+        assertTrue(state.isConnecting)
+        assertEquals("10.0.0.9", state.host.value)
     }
 }
