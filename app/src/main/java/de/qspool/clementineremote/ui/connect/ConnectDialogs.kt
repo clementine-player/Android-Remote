@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -270,6 +274,7 @@ private fun EnterAddressSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = { SheetDragHandle() },
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) },
         // The sheet is a window of its own: its test tags are resource IDs too, for UI Automator.
         modifier = Modifier.semantics { testTagsAsResourceId = true },
     ) {
@@ -277,7 +282,7 @@ private fun EnterAddressSheet(
             Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .imePadding()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
                 .testTag("enterAddressSheet"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -381,6 +386,7 @@ private fun PairChooserSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = { SheetDragHandle() },
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) },
         // The sheet is a window of its own: its test tags are resource IDs too, for UI Automator.
         modifier = Modifier.semantics { testTagsAsResourceId = true },
     ) {
@@ -388,6 +394,7 @@ private fun PairChooserSheet(
             Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
                 .testTag("pairChooser"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -638,11 +645,13 @@ private fun PairByWordsSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = { SheetDragHandle() },
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) },
         // The sheet is a window of its own: its test tags are resource IDs too, for UI Automator.
         modifier = Modifier.semantics { testTagsAsResourceId = true },
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp).testTag("pairByWords"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
