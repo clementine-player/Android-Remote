@@ -647,8 +647,8 @@
     <string name="pairing_type_words">Type the words</string>
     <!-- In the pairing sheet, telling the user where to find the pairing code in Clementine on their computer. -->
     <string name="pairing_chooser_text">Open Tools → Preferences → Network Remote on that computer, and look under Pair a device.</string>
-    <!-- First sentence in the pairing sheet when Clementine refused an unpaired device. %1$s is the computer's name or address. -->
-    <string name="pairing_chooser_needed">Clementine on %1$s only connects to paired devices.</string>
+    <!-- First sentence in the pairing sheet when Clementine refused an unpaired device. %1$s is the computer's name (which may already start with "Clementine on", such as "Clementine on Hoover") or its address. -->
+    <string name="pairing_chooser_needed">%1$s only connects to paired devices.</string>
     <!-- Detail line under "Scan the code" in the pairing sheet. -->
     <string name="pairing_chooser_scan_detail">Point your camera at the screen</string>
     <!-- Detail line under "Type the words" in the pairing sheet. -->

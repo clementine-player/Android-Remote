@@ -122,6 +122,65 @@ class OpenPairingLinkTest {
     }
 
     @Test
+    fun openingLinkWhileEnterAddressIsOpenReplacesIt() {
+        val controller = Robolectric.buildActivity(ConnectActivity::class.java).setup().also { this.controller = it }
+        val state = ViewModelProvider(controller.get())[ConnectViewModel::class.java]
+        while (state.dialog.value != null) state.dismissDialog()
+        state.showDialog(ConnectDialog.EnterAddress)
+        assertEquals(ConnectDialog.EnterAddress, state.dialog.value)
+
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link), RuntimeEnvironment.getApplication(), ConnectActivity::class.java)
+        controller.newIntent(intent)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertTrue(state.dialog.value is ConnectDialog.PairFromLink)
+        state.dismissDialog()
+        assertNull(state.dialog.value)
+    }
+
+    @Test
+    fun openingInvalidLinkWhileEnterAddressIsOpenReplacesIt() {
+        val application = RuntimeEnvironment.getApplication()
+        val controller = Robolectric.buildActivity(ConnectActivity::class.java).setup().also { this.controller = it }
+        val state = ViewModelProvider(controller.get())[ConnectViewModel::class.java]
+        while (state.dialog.value != null) state.dismissDialog()
+        state.showDialog(ConnectDialog.EnterAddress)
+
+        val intent = Intent(
+            Intent.ACTION_VIEW,
+            Uri.parse(link.replace("v=1", "v=2")),
+            application,
+            ConnectActivity::class.java,
+        )
+        controller.newIntent(intent)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertEquals(
+            ConnectDialog.Message(application.getString(R.string.pairing_failed_title), application.getString(R.string.pairing_bad_link)),
+            state.dialog.value,
+        )
+        state.dismissDialog()
+        assertNull(state.dialog.value)
+    }
+
+    @Test
+    fun openingLinkDoesNotDropOtherDialogsLikePermissions() {
+        val controller = Robolectric.buildActivity(ConnectActivity::class.java).setup().also { this.controller = it }
+        val state = ViewModelProvider(controller.get())[ConnectViewModel::class.java]
+        while (state.dialog.value != null) state.dismissDialog()
+        val permissions = ConnectDialog.Permissions(listOf(Manifest.permission.POST_NOTIFICATIONS))
+        state.showDialog(permissions)
+
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link), RuntimeEnvironment.getApplication(), ConnectActivity::class.java)
+        controller.newIntent(intent)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertEquals(permissions, state.dialog.value)
+        state.dismissDialog()
+        assertTrue(state.dialog.value is ConnectDialog.PairFromLink)
+    }
+
+    @Test
     fun triesEachAddressUntilOneAnswers() {
         val tried = mutableListOf<String>()
         val paired = PairingResult.Refused

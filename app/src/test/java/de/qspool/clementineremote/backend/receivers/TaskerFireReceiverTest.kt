@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.ClementineService
+import de.qspool.clementineremote.backend.KnownHosts
 import de.qspool.clementineremote.ui.TaskerSettings
 import de.qspool.clementineremote.utils.bundle.LocalePluginIntent
 import de.qspool.clementineremote.utils.bundle.PluginBundleManager
@@ -67,5 +68,11 @@ class TaskerFireReceiverTest {
     fun olderActionsStillConnectToAKnownClementine() {
         assertEquals("192.168.1.20", fire(unsigned("192.168.1.20")))
         assertEquals("192.168.1.21", fire(unsigned("192.168.1.21")))
+
+        // Also recognises addresses stored in the ordered SP_KNOWN_HOSTS format.
+        App.getPreferences().edit().apply {
+            KnownHosts.save(this, listOf("192.168.1.22", "192.168.1.21"))
+        }.commit()
+        assertEquals("192.168.1.22", fire(unsigned("192.168.1.22")))
     }
 }

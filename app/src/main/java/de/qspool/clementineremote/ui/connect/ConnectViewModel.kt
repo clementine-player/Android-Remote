@@ -201,6 +201,19 @@ class ConnectViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Shows [dialog], replacing [ConnectDialog.EnterAddress] immediately if that sheet is open.
+     * Leaves other showing or queued dialogs (such as permissions) undisturbed.
+     */
+    fun showDialogReplacingEnterAddress(dialog: ConnectDialog) {
+        if (_dialog.value == ConnectDialog.EnterAddress) {
+            queued.remove(dialog)
+            _dialog.value = dialog
+        } else {
+            showDialog(dialog)
+        }
+    }
+
     /** Replaces the currently shown dialog immediately (or closes it if [dialog] is null). */
     fun replaceDialog(dialog: ConnectDialog?) {
         _dialog.value = dialog ?: queued.removeFirstOrNull()
