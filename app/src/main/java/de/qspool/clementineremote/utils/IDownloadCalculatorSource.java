@@ -19,5 +19,5 @@ package de.qspool.clementineremote.utils;
 
 public interface IDownloadCalculatorSource {
 
-    public int getBytesTotalDownloaded();
+    public long getBytesTotalDownloaded();
 }

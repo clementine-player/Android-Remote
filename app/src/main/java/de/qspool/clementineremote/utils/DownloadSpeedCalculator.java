@@ -32,22 +32,34 @@ public class DownloadSpeedCalculator {
 
     private static final class Sample {
         final long timeNanos;
-        final int totalBytes;
+        final long totalBytes;
 
-        Sample(long timeNanos, int totalBytes) {
+        Sample(long timeNanos, long totalBytes) {
             this.timeNanos = timeNanos;
             this.totalBytes = totalBytes;
         }
     }
 
+    /** Tells the time in nanoseconds, like System.nanoTime(); tests tell their own. */
+    interface Clock {
+        long nanoTime();
+    }
+
     private final IDownloadCalculatorSource mDataSource;
+
+    private final Clock mClock;
 
     private final Deque<Sample> mSamples = new ArrayDeque<>();
 
     public DownloadSpeedCalculator(final IDownloadCalculatorSource dataSource) {
+        this(dataSource, System::nanoTime);
+    }
+
+    DownloadSpeedCalculator(final IDownloadCalculatorSource dataSource, Clock clock) {
         mDataSource = dataSource;
-        long now = System.nanoTime();
-        int initialBytes = dataSource != null ? dataSource.getBytesTotalDownloaded() : 0;
+        mClock = clock;
+        long now = clock.nanoTime();
+        long initialBytes = dataSource != null ? dataSource.getBytesTotalDownloaded() : 0;
         mSamples.addLast(new Sample(now, initialBytes));
     }
 
@@ -55,8 +67,8 @@ public class DownloadSpeedCalculator {
         if (mDataSource == null) {
             return 0;
         }
-        long now = System.nanoTime();
-        int totalBytes = mDataSource.getBytesTotalDownloaded();
+        long now = mClock.nanoTime();
+        long totalBytes = mDataSource.getBytesTotalDownloaded();
 
         Sample last = mSamples.peekLast();
         if (last == null || (now - last.timeNanos) >= SAMPLE_INTERVAL_NANOS) {
@@ -73,8 +85,7 @@ public class DownloadSpeedCalculator {
             return 0;
         }
         long elapsedNanos = now - anchor.timeNanos;
-        // Widen before subtracting to prevent 32-bit int wraparound on large byte counts.
-        long bytesDelta = (long) totalBytes - anchor.totalBytes;
+        long bytesDelta = totalBytes - anchor.totalBytes;
         if (elapsedNanos < MIN_ELAPSED_NANOS || bytesDelta <= 0) {
             return 0;
         }
