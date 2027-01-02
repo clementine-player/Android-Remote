@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.qspool.clementineremote.BuildConfig
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.pairing.PairingLink
 import de.qspool.clementineremote.ui.shell.Fold
@@ -123,6 +122,9 @@ interface ConnectActions {
      */
     fun onCodeScanned(text: String): Boolean = false
 
+    /** Pair with the Clementine [name] at [host] and [port], which only allows paired devices. */
+    fun onPair(host: String, port: Int, name: String) {}
+
     /** Pair again with the Clementine [name] at [host] and [port], by its words or its code. */
     fun onPairAgain(host: String, port: Int, name: String) {}
 }
@@ -151,7 +153,6 @@ fun ConnectScreen(viewModel: ConnectViewModel, actions: ConnectActions) {
         onHostChange = viewModel::setHost,
         actions = actions,
         onPhone = onPhone,
-        pairing = BuildConfig.TESTING_FEATURES,
     )
     ConnectDialogs(dialog, actions, pairingWords, viewModel::dismissDialog)
 }
@@ -168,11 +169,9 @@ internal fun ConnectContent(
     modifier: Modifier = Modifier,
     /** How many songs are saved on this phone, to play without Clementine; 0 for none. */
     onPhone: Int = 0,
-    /** Whether to offer pairing, which only builds with testing features have yet. */
-    pairing: Boolean = false,
 ) {
     val body = @Composable { bodyModifier: Modifier ->
-        Body(host, knownHosts, servers, searching, progress, onHostChange, actions, onPhone, pairing, bodyModifier)
+        Body(host, knownHosts, servers, searching, progress, onHostChange, actions, onPhone, bodyModifier)
     }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     BoxWithConstraints(
@@ -269,7 +268,6 @@ private fun Body(
     onHostChange: (String) -> Unit,
     actions: ConnectActions,
     onPhone: Int,
-    pairing: Boolean,
     modifier: Modifier,
 ) {
     val connecting = progress != null
@@ -322,9 +320,7 @@ private fun Body(
             }
         }
 
-        if (pairing) {
-            ScanHint(enabled = !connecting, onClick = actions::onScanCode)
-        }
+        ScanHint(enabled = !connecting, onClick = actions::onScanCode)
 
         Column(
             Modifier.padding(horizontal = 8.dp),
@@ -344,14 +340,12 @@ private fun Body(
                     Text(stringResource(R.string.connectdialog_connect))
                 }
             }
-            if (pairing) {
-                TextButton(
-                    onClick = actions::onPairByWords,
-                    enabled = host.isNotBlank() && !connecting,
-                    modifier = Modifier.testTag("btnTypeWords"),
-                ) {
-                    Text(stringResource(R.string.pairing_type_words))
-                }
+            TextButton(
+                onClick = actions::onPairByWords,
+                enabled = host.isNotBlank() && !connecting,
+                modifier = Modifier.testTag("btnTypeWords"),
+            ) {
+                Text(stringResource(R.string.pairing_type_words))
             }
             if (progress != null) {
                 Connecting(progress, actions::onCancel)

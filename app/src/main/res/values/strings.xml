@@ -680,6 +680,10 @@
     <string name="pairing_removed_title">Removed from %1$s</string>
     <!-- Text of the same message. %1$s is the computer's name or address. -->
     <string name="pairing_removed_text">This device was removed from %1$s\'s paired devices. To use %1$s from this device again, pair it again.</string>
+    <!-- Title of the message shown when Clementine only takes paired devices, and this one isn't paired with it. %1$s is the computer's name or address. -->
+    <string name="pairing_needed_title">%1$s only allows paired devices</string>
+    <!-- Text of the same message. %1$s is the computer's name or address. -->
+    <string name="pairing_needed_text">To use %1$s from this device, pair with it. Clementine shows a code in its Network Remote settings, under Pair a device.</string>
     <!-- Button: pair this device with Clementine again. -->
     <string name="pairing_pair_again">Pair again</string>
     <!-- Button: close the message without pairing again. -->

@@ -1,7 +1,6 @@
 package de.qspool.clementineremote.backend.pairing
 
 import android.content.Context
-import de.qspool.clementineremote.BuildConfig
 import org.bouncycastle.tls.TlsException
 import java.io.IOException
 import java.net.Socket
@@ -12,14 +11,13 @@ import kotlin.concurrent.thread
  * Picks how to reach Clementine at an address: inside TLS, proving this phone's device secret, if
  * it paired with the Clementine last seen there, and in the clear otherwise. A paired Clementine is
  * never reached in the clear, as "Rules for clients" in Clementine's docs/remote-protocol.md asks.
- * Only with testing features, until pairing is released.
  */
 object PairedConnections {
 
     /** A socket to connect to [host] and [port] with; null [context] means no pairings to look in. */
     @JvmStatic
     fun socketFor(context: Context?, host: String, port: Int): Socket {
-        if (!BuildConfig.TESTING_FEATURES || context == null) return Socket()
+        if (context == null) return Socket()
         val pairing = PairingStore(context).pairingAt(host, port) ?: return Socket()
         // A new identity each time the socket connects, so connections can't be linked.
         return PskSocket { pairing.newPsk() }
@@ -30,7 +28,7 @@ object PairedConnections {
      * is, with a new identity each time; null if this phone isn't paired with it.
      */
     fun pskFor(context: Context?, serverId: String): Psk? {
-        if (!BuildConfig.TESTING_FEATURES || context == null) return null
+        if (context == null) return null
         return PairingStore(context).get(serverId)?.newPsk()
     }
 
@@ -44,7 +42,7 @@ object PairedConnections {
      */
     @JvmStatic
     fun connected(context: Context?, socket: Socket, host: String, port: Int) {
-        if (!BuildConfig.TESTING_FEATURES || context == null || socket !is PskSocket) return
+        if (context == null || socket !is PskSocket) return
         val store = PairingStore(context)
         val pairing = store.pairingAt(host, port) ?: return
         socket.usedKey?.let { store.connectedWithKey(pairing.serverId, it) }
@@ -75,7 +73,7 @@ object PairedConnections {
      */
     @JvmStatic
     fun pairedButInTheClear(context: Context?, serverId: String, host: String, port: Int): Boolean {
-        if (!BuildConfig.TESTING_FEATURES || context == null || serverId.isEmpty()) return false
+        if (context == null || serverId.isEmpty()) return false
         val store = PairingStore(context)
         if (store.get(serverId) == null) return false
         store.rememberAddress(serverId, host, port)
@@ -89,7 +87,7 @@ object PairedConnections {
      */
     @JvmStatic
     fun foundOnNetwork(context: Context?, tag: String?, host: String, port: Int) {
-        if (!BuildConfig.TESTING_FEATURES || context == null || tag.isNullOrEmpty()) return
+        if (context == null || tag.isNullOrEmpty()) return
         val store = PairingStore(context)
         val serverId = store.serverIds().firstOrNull { RemoteKeys.zeroconfTag(it) == tag } ?: return
         if (store.serverIdAt(host, port) != serverId) store.rememberAddress(serverId, host, port)
