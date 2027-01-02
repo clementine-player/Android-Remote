@@ -307,12 +307,12 @@ class ConnectScreenTest {
     @Test
     fun pairChooserShowsNeededSentenceAndBothRows() {
         val viewModel = ConnectViewModel()
-        viewModel.showDialog(ConnectDialog.PairChooser("192.168.1.20", 5500, "living-room", again = false, needed = true))
+        viewModel.showDialog(ConnectDialog.PairChooser("192.168.1.20", 5500, "Clementine on Hoover", again = false, needed = true))
         showDialogs(viewModel)
 
         compose.onNodeWithTag("pairChooser").assertIsDisplayed()
-        compose.onNodeWithText("Pair with living-room").assertIsDisplayed()
-        compose.onNodeWithText("Clementine on living-room only connects to paired devices.", substring = true)
+        compose.onNodeWithText("Pair with Clementine on Hoover").assertIsDisplayed()
+        compose.onNodeWithText("Clementine on Hoover only connects to paired devices.", substring = true)
             .assertIsDisplayed()
         compose.onNodeWithText("Open Tools → Preferences → Network Remote on that computer, and look under Pair a device.", substring = true)
             .assertIsDisplayed()
@@ -320,7 +320,7 @@ class ConnectScreenTest {
         compose.onNodeWithTag("btnScanCode").performClick()
         compose.onNodeWithTag("btnTypeWords").performClick()
         assertEquals(
-            listOf("scan from living-room", "words 192.168.1.20:5500 living-room again=false"),
+            listOf("scan from Clementine on Hoover", "words 192.168.1.20:5500 Clementine on Hoover again=false"),
             done,
         )
     }

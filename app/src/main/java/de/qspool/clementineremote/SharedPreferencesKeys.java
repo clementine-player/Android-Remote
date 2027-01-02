@@ -82,7 +82,11 @@ public class SharedPreferencesKeys {
 
     public final static String SP_LIBRARY_IP = "library_ip";
 
+    /** Legacy unordered set of previously connected addresses, migrated into SP_KNOWN_HOSTS. */
     public final static String SP_KNOWN_IP = "known_ips";
+
+    /** Previously connected addresses as a JSON array, most recently used first. */
+    public final static String SP_KNOWN_HOSTS = "known_hosts";
 
     /** Signs the actions saved in Tasker (PluginBundleManager). */
     public final static String SP_TASKER_KEY = "tasker_key";

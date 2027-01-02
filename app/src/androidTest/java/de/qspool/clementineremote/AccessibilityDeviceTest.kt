@@ -169,7 +169,7 @@ class AccessibilityDeviceTest {
     @Test
     fun pairChooserSheet() = check(dialog = true) {
         ConnectDialogs(
-            dialog = ConnectDialog.PairChooser("192.168.1.20", 5500, "living-room", needed = true),
+            dialog = ConnectDialog.PairChooser("192.168.1.20", 5500, "Clementine on Hoover", needed = true),
             actions = connectActions,
             onDismiss = {},
         )

@@ -61,6 +61,7 @@ import de.qspool.clementineremote.R
 import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.Clementine
 import de.qspool.clementineremote.backend.ClementineService
+import de.qspool.clementineremote.backend.KnownHosts
 import de.qspool.clementineremote.backend.RemoteRepository
 import de.qspool.clementineremote.backend.downloader.DownloadManager
 import de.qspool.clementineremote.backend.mdns.ClementineMDnsDiscovery
@@ -146,7 +147,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     /** The network name of the Clementine being connected to, if it was picked from the network. */
     private var serverName: String? = null
 
-    private lateinit var knownIps: MutableSet<String>
+    private var knownIps: List<String> = emptyList()
 
     private val pairingStore by lazy { PairingStore(this) }
 
@@ -161,8 +162,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         super.onCreate(savedInstanceState)
 
         preferences = App.getPreferences()
-        // A copy: the set the preferences return must not be changed.
-        knownIps = LinkedHashSet(preferences.getStringSet(SharedPreferencesKeys.SP_KNOWN_IP, null).orEmpty())
+        knownIps = KnownHosts.load(preferences)
 
         if (savedInstanceState == null) {
             state.setHost(preferences.getString(SharedPreferencesKeys.SP_KEY_IP, "").orEmpty())
@@ -208,16 +208,23 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         pairingLinkOnResume = true
         val link = PairingLink.fromUri(uri.toString())
         if (link == null) {
-            state.showDialog(ConnectDialog.Message(getString(R.string.pairing_failed_title), getString(R.string.pairing_bad_link)))
+            state.showDialogReplacingEnterAddress(
+                ConnectDialog.Message(getString(R.string.pairing_failed_title), getString(R.string.pairing_bad_link)),
+            )
             return
         }
-        offerToPair(link)
+        offerToPair(link, replaceEnterAddress = true)
     }
 
     /** Asks whether to pair from [link], a scanned code. */
-    private fun offerToPair(link: PairingLink) {
+    private fun offerToPair(link: PairingLink, replaceEnterAddress: Boolean = false) {
         val replacing = if (pairingStore.get(link.serverId) != null) pairedName(link) else null
-        state.showDialog(ConnectDialog.PairFromLink(link, replacing))
+        val dialog = ConnectDialog.PairFromLink(link, replacing)
+        if (replaceEnterAddress) {
+            state.showDialogReplacingEnterAddress(dialog)
+        } else {
+            state.showDialog(dialog)
+        }
     }
 
     /**
@@ -701,13 +708,13 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         canceled = false
         val ip = state.host.value
         val targetPort = port()
-        knownIps.add(ip)
+        knownIps = KnownHosts.add(knownIps, ip)
         state.setKnownHosts(knownIps)
         preferences.edit {
             putString(SharedPreferencesKeys.SP_KEY_IP, ip)
             putString(SharedPreferencesKeys.SP_KEY_NAME, serverName.orEmpty())
             putInt(SharedPreferencesKeys.SP_LAST_AUTH_CODE, authCode)
-            putStringSet(SharedPreferencesKeys.SP_KNOWN_IP, knownIps)
+            KnownHosts.save(this, knownIps)
         }
 
         state.showProgress(R.string.connect_connecting, ip, targetPort, serverName)

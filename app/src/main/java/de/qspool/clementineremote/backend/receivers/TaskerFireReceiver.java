@@ -26,12 +26,11 @@ import android.os.Handler;
 import android.os.Message;
 import android.util.Log;
 
-import java.util.Collections;
-
 import de.qspool.clementineremote.App;
 import de.qspool.clementineremote.SharedPreferencesKeys;
 import de.qspool.clementineremote.backend.ClementinePlayerConnection;
 import de.qspool.clementineremote.backend.ClementineService;
+import de.qspool.clementineremote.backend.KnownHosts;
 import de.qspool.clementineremote.backend.pb.ClementineMessage;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType;
 import de.qspool.clementineremote.ui.TaskerSettings;
@@ -47,8 +46,7 @@ public class TaskerFireReceiver extends BroadcastReceiver {
     private static boolean isKnown(String ip) {
         SharedPreferences prefs = App.getPreferences();
         return ip.equals(prefs.getString(SharedPreferencesKeys.SP_KEY_IP, null))
-                || prefs.getStringSet(SharedPreferencesKeys.SP_KNOWN_IP, Collections.emptySet())
-                        .contains(ip);
+                || KnownHosts.contains(prefs, ip);
     }
 
     @Override
