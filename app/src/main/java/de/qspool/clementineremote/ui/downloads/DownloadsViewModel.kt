@@ -207,8 +207,8 @@ class DownloadsViewModel(
     private fun download(downloader: ClementineSongDownloader): Download {
         val manager = DownloadManager.getInstance(App.getApp())
         val running = downloader.status != BackgroundTask.Status.FINISHED
-        var size = Utilities.humanReadableBytes(downloader.totalDownloaded.toLong(), true) + " / " +
-            Utilities.humanReadableBytes(downloader.totalFileSize.toLong(), true)
+        var size = Utilities.humanReadableBytes(downloader.totalDownloaded, true) + " / " +
+            Utilities.humanReadableBytes(downloader.totalFileSize, true)
         if (downloader.status == BackgroundTask.Status.RUNNING) {
             size += " (" + Utilities.humanReadableBytes(downloader.downloadSpeedPerSecond.toLong(), true) + "/s)"
         }

@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import de.qspool.clementineremote.App;
 import de.qspool.clementineremote.backend.ClementinePlayerConnection;
@@ -37,6 +38,7 @@ import de.qspool.clementineremote.backend.pb.ClementineMessageFactory;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.DownloadItem;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType;
+import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseDownloadTotalSize;
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseSongFileChunk;
 import de.qspool.clementineremote.backend.player.MyPlaylist;
 import de.qspool.clementineremote.backend.player.MySong;
@@ -96,9 +98,11 @@ public class ClementineSongDownloader extends
      */
     private final List<DownloadedSong> mDownloadedSongs = new ArrayList<>();
 
-    private int mTotalFileSize;
+    /** In bytes. Set on the download's thread while the Downloads tab reads it on the main thread. */
+    private final AtomicLong mTotalFileSize = new AtomicLong();
 
-    private int mTotalDownloaded;
+    /** In bytes. Added to on the download's thread while the Downloads tab reads it. */
+    private final AtomicLong mTotalDownloaded = new AtomicLong();
 
     /** Made once connected, on the download's thread; until then, there's no speed. */
     private volatile DownloadSpeedCalculator mDownloadSpeed;
@@ -133,7 +137,7 @@ public class ClementineSongDownloader extends
 
         mDownloadSpeed = new DownloadSpeedCalculator(new IDownloadCalculatorSource() {
             @Override
-            public int getBytesTotalDownloaded() {
+            public long getBytesTotalDownloaded() {
                 return getTotalDownloaded();
             }
         });
@@ -271,7 +275,7 @@ public class ClementineSongDownloader extends
 
                 // Total file size
                 if (message.getMessageType() == MsgType.DOWNLOAD_TOTAL_SIZE) {
-                    mTotalFileSize = message.getMessage().getResponseDownloadTotalSize().getTotalSize();
+                    mTotalFileSize.set(totalBytes(message.getMessage().getResponseDownloadTotalSize()));
                     continue;
                 }
 
@@ -319,7 +323,7 @@ public class ClementineSongDownloader extends
 
                     // If we don't accept the file, add the size so the DownloadManager can show it correctly
                     if (!accepted) {
-                        mTotalDownloaded += chunk.getSize();
+                        mTotalDownloaded.addAndGet(chunk.getSize());
                         updateProgress(chunk, currentSong);
                     }
 
@@ -352,7 +356,7 @@ public class ClementineSongDownloader extends
 
                     int bytesWritten = chunk.getData().size();
                     pendingWritten += bytesWritten;
-                    mTotalDownloaded += bytesWritten;
+                    mTotalDownloaded.addAndGet(bytesWritten);
 
                     // Have we downloaded all chunks?
                     if (chunk.getChunkCount() == chunk.getChunkNumber()) {
@@ -535,12 +539,18 @@ public class ClementineSongDownloader extends
         return Collections.unmodifiableList(new ArrayList<>(mDownloadedSongs));
     }
 
-    public int getTotalFileSize() {
-        return mTotalFileSize;
+    /** The size of the whole download, in bytes. */
+    static long totalBytes(ResponseDownloadTotalSize totalSize) {
+        // Older Clementines only send total_size, which stops at 2 GiB.
+        return totalSize.hasTotalSize64() ? totalSize.getTotalSize64() : totalSize.getTotalSize();
     }
 
-    public int getTotalDownloaded() {
-        return mTotalDownloaded;
+    public long getTotalFileSize() {
+        return mTotalFileSize.get();
+    }
+
+    public long getTotalDownloaded() {
+        return mTotalDownloaded.get();
     }
 
     public int getDownloadSpeedPerSecond() {
