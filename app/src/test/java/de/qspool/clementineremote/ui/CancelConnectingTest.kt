@@ -11,12 +11,14 @@ import de.qspool.clementineremote.SharedPreferencesKeys
 import de.qspool.clementineremote.backend.Clementine
 import de.qspool.clementineremote.backend.ClementinePlayerConnection
 import de.qspool.clementineremote.backend.ClementineService
+import de.qspool.clementineremote.testing.NoAnimationsRule
 import de.qspool.clementineremote.ui.connect.ConnectViewModel
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -29,6 +31,9 @@ import java.time.Duration
 /** Cancel gives up on connecting at once, and what the attempt says afterwards isn't shown. */
 @RunWith(RobolectricTestRunner::class)
 class CancelConnectingTest {
+
+    @get:Rule
+    val noAnimations = NoAnimationsRule()
 
     private var controller: ActivityController<ConnectActivity>? = null
 

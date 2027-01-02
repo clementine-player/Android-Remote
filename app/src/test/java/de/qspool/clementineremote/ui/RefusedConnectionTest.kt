@@ -12,11 +12,13 @@ import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ReasonDisconnect
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseDisconnect
+import de.qspool.clementineremote.testing.NoAnimationsRule
 import de.qspool.clementineremote.ui.connect.ConnectDialog
 import de.qspool.clementineremote.ui.connect.ConnectViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -29,6 +31,9 @@ import java.time.Duration
 /** Clementine says why it closed the connection, and the connect screen tells the user. */
 @RunWith(RobolectricTestRunner::class)
 class RefusedConnectionTest {
+
+    @get:Rule
+    val noAnimations = NoAnimationsRule()
 
     private var controller: ActivityController<ConnectActivity>? = null
 

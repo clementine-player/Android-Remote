@@ -15,6 +15,7 @@ import de.qspool.clementineremote.backend.pairing.Pairing
 import de.qspool.clementineremote.backend.pairing.PairingResult
 import de.qspool.clementineremote.backend.pairing.PairingStore
 import de.qspool.clementineremote.backend.pairing.PskSocket
+import de.qspool.clementineremote.testing.NoAnimationsRule
 import de.qspool.clementineremote.ui.connect.ConnectDialog
 import de.qspool.clementineremote.ui.connect.ConnectViewModel
 import org.junit.After
@@ -23,6 +24,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -35,6 +37,9 @@ import java.time.Duration
 /** A pairing code scanned with the camera opens the app, which asks before pairing. */
 @RunWith(RobolectricTestRunner::class)
 class OpenPairingLinkTest {
+
+    @get:Rule
+    val noAnimations = NoAnimationsRule()
 
     private var controller: ActivityController<ConnectActivity>? = null
 

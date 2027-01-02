@@ -12,6 +12,7 @@ import org.robolectric.android.controller.ActivityController;
 
 import de.qspool.clementineremote.App;
 import de.qspool.clementineremote.backend.Clementine;
+import de.qspool.clementineremote.testing.NoAnimationsRule;
 import de.qspool.clementineremote.testing.StrictModeRule;
 import de.qspool.clementineremote.ui.connect.ConnectDialog;
 import de.qspool.clementineremote.ui.connect.ConnectViewModel;
@@ -26,6 +27,9 @@ import static org.junit.Assert.assertFalse;
  */
 @RunWith(RobolectricTestRunner.class)
 public class UiSmokeTest {
+
+    @Rule
+    public final NoAnimationsRule mNoAnimations = new NoAnimationsRule();
 
     @Rule
     public final StrictModeRule mStrictMode = new StrictModeRule();

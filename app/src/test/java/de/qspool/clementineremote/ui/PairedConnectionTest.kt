@@ -18,6 +18,7 @@ import de.qspool.clementineremote.backend.pb.ClementineMessage
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.MsgType
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ReasonDisconnect
 import de.qspool.clementineremote.backend.pb.ClementineRemoteProtocolBuffer.ResponseDisconnect
+import de.qspool.clementineremote.testing.NoAnimationsRule
 import de.qspool.clementineremote.ui.connect.ConnectDialog
 import de.qspool.clementineremote.ui.connect.ConnectViewModel
 import org.bouncycastle.tls.AlertDescription
@@ -29,6 +30,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -43,6 +45,9 @@ import java.time.Duration
 /** Connections to a paired Clementine go inside TLS, and what they say about the pairing is shown. */
 @RunWith(RobolectricTestRunner::class)
 class PairedConnectionTest {
+
+    @get:Rule
+    val noAnimations = NoAnimationsRule()
 
     private var controller: ActivityController<ConnectActivity>? = null
     private val application get() = RuntimeEnvironment.getApplication()

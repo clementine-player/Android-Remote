@@ -22,6 +22,7 @@ import de.qspool.clementineremote.App;
 import de.qspool.clementineremote.testing.StrictModeRule;
 import de.qspool.clementineremote.backend.Clementine;
 import de.qspool.clementineremote.backend.ClementineService;
+import de.qspool.clementineremote.testing.NoAnimationsRule;
 import de.qspool.clementineremote.utils.Utilities;
 
 import static org.junit.Assert.assertEquals;
@@ -36,6 +37,9 @@ import static org.robolectric.Shadows.shadowOf;
  */
 @RunWith(RobolectricTestRunner.class)
 public class PlatformComplianceTest {
+
+    @Rule
+    public final NoAnimationsRule mNoAnimations = new NoAnimationsRule();
 
     @Rule
     public final StrictModeRule mStrictMode = new StrictModeRule();
