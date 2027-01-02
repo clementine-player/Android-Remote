@@ -9,15 +9,10 @@
     <string name="connectdialog_download_data">Скачивание данных</string>
     <string name="connectdialog_error">Не могу подключиться</string>
     <string name="connectdialog_ip_hint">Введите IP-адрес</string>
-    <string name="connect_intro">Выберите Clementine, которым хотите управлять. Он должен находиться в той же сети Wi-Fi, что и этот телефон.</string>
     <string name="connect_on_network">В вашей сети</string>
     <string name="connect_search_again">Повторить поиск</string>
     <string name="connect_searching">Поиск Clementine…</string>
-    <string name="connect_searching_help">Не отображается\? Проверьте, включён ли его удалённый доступ по сети, или введите его адрес ниже.</string>
     <string name="connect_server_address">%1$s · порт %2$d</string>
-    <string name="connect_not_searching">Не ищет в этой сети</string>
-    <string name="connect_not_searching_help">Без разрешения «Устройства поблизости» Clementine Remote не может найти Clementine в вашей сети. Введите его адрес ниже или включите разрешение.</string>
-    <string name="connect_enter_address">Или введите его адрес</string>
     <string name="connect_address">Адрес</string>
     <string name="connect_requirements">Требуется Clementine %1$s или новее с включённым пунктом «Сервис → Настройки → Удалённый доступ».</string>
 
@@ -614,8 +609,6 @@
     <string name="pairing_code_label">Код сопряжения</string>
     <!-- For screen readers: one of the eight boxes the pairing words are typed into. %1$d is its number, from 1 to 8. -->
     <string name="pairing_word_box">Слово %1$d</string>
-    <!-- Shown while pairing with Clementine. -->
-    <string name="pairing_in_progress">Сопряжение с Clementine</string>
     <!-- Pairing didn't work: the words or the code were wrong, or used already. -->
     <string name="pairing_code_not_taken">Clementine не принял этот код. Проверьте слова или покажите новый код в его настройках сетевого удалённого управления: каждый код действует один раз и в течение 10 минут.</string>
     <!-- Pairing didn't work: Clementine refused, as when its code has expired. -->

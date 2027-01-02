@@ -1,5 +1,6 @@
 package de.qspool.clementineremote.ui.connect
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,10 +11,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -23,22 +26,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,25 +43,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.qspool.clementineremote.R
+import de.qspool.clementineremote.backend.Clementine
 import de.qspool.clementineremote.backend.pairing.PairingLink
 import de.qspool.clementineremote.ui.shell.Fold
 import de.qspool.clementineremote.ui.shell.foldAcross
@@ -77,13 +74,16 @@ import de.qspool.clementineremote.ui.theme.ClementineBrand
 /** What the user does on the connect screen. */
 interface ConnectActions {
 
-    /** Connect to the address typed in. */
-    fun onConnect()
+    /** Connect to [host], typed or picked in the "Enter the address" sheet. */
+    fun onConnect(host: String)
+
+    /** Open the "Enter the address" sheet. */
+    fun onEnterAddress() {}
 
     /** Connect to a Clementine found on the network. */
     fun onServer(server: Server)
 
-    /** Stop connecting. */
+    /** Stop connecting or pairing. */
     fun onCancel()
 
     /** Look for Clementines on the network again. */
@@ -104,8 +104,8 @@ interface ConnectActions {
     /** Play what's on this phone, without Clementine: stops connecting, if it is. */
     fun onPlayOnPhone() {}
 
-    /** Pair with the Clementine at the address typed in, by typing the words it shows. */
-    fun onPairByWords() {}
+    /** Open the eight-word pairing sheet for [chooser]'s computer. */
+    fun onTypeWords(chooser: ConnectDialog.PairChooser) {}
 
     /** Pair with the Clementine [dialog] is for, over [code], the words typed. */
     fun onPairWithWords(dialog: ConnectDialog.PairByWords, code: String) {}
@@ -113,8 +113,11 @@ interface ConnectActions {
     /** Pair with the Clementine whose code was scanned, as [link] says. */
     fun onPairWithLink(link: PairingLink) {}
 
-    /** Open the camera, to scan Clementine's pairing code. */
-    fun onScanCode() {}
+    /**
+     * Open the camera, to scan Clementine's pairing code. When opened from the pairing chooser
+     * (or its word sheet), [returnTo] brings the user back to that chooser on cancel.
+     */
+    fun onScanCode(returnTo: ConnectDialog.PairChooser? = null) {}
 
     /**
      * The camera saw a QR code with [text]: if it's Clementine's pairing code, close the camera
@@ -122,17 +125,14 @@ interface ConnectActions {
      */
     fun onCodeScanned(text: String): Boolean = false
 
-    /** Pair with the Clementine [name] at [host] and [port], which only allows paired devices. */
-    fun onPair(host: String, port: Int, name: String) {}
-
-    /** Pair again with the Clementine [name] at [host] and [port], by its words or its code. */
+    /** Pair again with the Clementine [name] at [host] and [port], opening the pairing chooser. */
     fun onPairAgain(host: String, port: Int, name: String) {}
 }
 
 /**
  * The connect screen: Clementine's header, the Clementines found on the network (or how to find
- * them), and the address to connect to by hand. While connecting, it shows how far along it is.
- * With songs on this phone, it offers to play them instead.
+ * them), and quieter ways to connect when a computer isn't listed. Progress shows on the
+ * computer's own row. With songs on this phone, it offers to play them instead.
  */
 @Composable
 fun ConnectScreen(viewModel: ConnectViewModel, actions: ConnectActions) {
@@ -145,33 +145,35 @@ fun ConnectScreen(viewModel: ConnectViewModel, actions: ConnectActions) {
     val onPhone by viewModel.onPhone.collectAsStateWithLifecycle()
     val pairingWords by viewModel.pairingWords.collectAsStateWithLifecycle()
     ConnectContent(
-        host = host,
-        knownHosts = knownHosts,
         servers = servers,
         searching = searching,
         progress = progress,
-        onHostChange = viewModel::setHost,
         actions = actions,
         onPhone = onPhone,
     )
-    ConnectDialogs(dialog, actions, pairingWords, viewModel::dismissDialog)
+    ConnectDialogs(
+        dialog = dialog,
+        host = host,
+        knownHosts = knownHosts,
+        actions = actions,
+        pairingWords = pairingWords,
+        onDismiss = viewModel::dismissDialog,
+        onReplaceDialog = viewModel::replaceDialog,
+    )
 }
 
 @Composable
 internal fun ConnectContent(
-    host: String,
-    knownHosts: List<String>,
     servers: List<Server>,
     searching: Boolean,
-    @StringRes progress: Int?,
-    onHostChange: (String) -> Unit,
+    progress: ConnectProgress?,
     actions: ConnectActions,
     modifier: Modifier = Modifier,
     /** How many songs are saved on this phone, to play without Clementine; 0 for none. */
     onPhone: Int = 0,
 ) {
     val body = @Composable { bodyModifier: Modifier ->
-        Body(host, knownHosts, servers, searching, progress, onHostChange, actions, onPhone, bodyModifier)
+        Body(servers, searching, progress, actions, onPhone, bodyModifier)
     }
     var bounds by remember { mutableStateOf<Rect?>(null) }
     BoxWithConstraints(
@@ -206,9 +208,9 @@ internal fun ConnectContent(
                 body(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).statusBarsPadding())
             }
         } else {
-            // Clementine as large as the redesign has it on a tall phone, smaller on a short one, so
-            // the rest still fits without scrolling.
-            val iconSize = (maxHeight - SPACE_BELOW_ICON).coerceIn(96.dp, 168.dp)
+            // Portrait: cap the mark at 120 dp so the "On your network" list sits higher, scaling
+            // down on short screens so the page still fits cleanly.
+            val iconSize = (maxHeight - SPACE_BELOW_ICON).coerceIn(96.dp, 120.dp)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Header(actions::onSettings, fill = false, iconSize, Modifier.fillMaxWidth())
                 body(Modifier.fillMaxWidth())
@@ -260,41 +262,47 @@ private fun Header(onSettings: () -> Unit, fill: Boolean, iconSize: Dp, modifier
 
 @Composable
 private fun Body(
-    host: String,
-    knownHosts: List<String>,
     servers: List<Server>,
     searching: Boolean,
-    @StringRes progress: Int?,
-    onHostChange: (String) -> Unit,
+    progress: ConnectProgress?,
     actions: ConnectActions,
     onPhone: Int,
     modifier: Modifier,
 ) {
-    val connecting = progress != null
+    val busy = progress != null
+    val rows = remember(servers, progress) { ConnectList.rows(servers, progress) }
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val mainCardColor = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
+    }
+
     Column(
         modifier
             .navigationBarsPadding()
             .imePadding()
-            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        Text(
-            stringResource(R.string.connect_intro),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // Section 1: On your network
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SectionTitle(R.string.connect_on_network, Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.connect_on_network),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
                 IconButton(
                     onClick = actions::onSearchAgain,
-                    enabled = !connecting,
-                    modifier = Modifier.testTag("btnSearchAgain"),
+                    enabled = !busy,
+                    modifier = Modifier
+                        .alpha(if (busy) 0.45f else 1f)
+                        .testTag("btnSearchAgain"),
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_refresh),
@@ -303,110 +311,111 @@ private fun Body(
                     )
                 }
             }
+
+            Surface(
+                color = mainCardColor,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (rows.isNotEmpty()) {
+                    Column {
+                        rows.forEachIndexed { index, row ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    thickness = Dp.Hairline,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
+                            ServerRow(
+                                row = row,
+                                dimmed = busy && !row.busy,
+                                onSelect = {
+                                    row.server?.let(actions::onServer)
+                                },
+                                onCancel = actions::onCancel,
+                                index = index,
+                            )
+                        }
+                    }
+                } else if (searching) {
+                    Searching()
+                } else {
+                    NotSearching(actions::onOpenAppSettings)
+                }
+            }
+        }
+
+        // Section 2: Not listed?
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionTitle(R.string.connect_not_listed, Modifier.padding(horizontal = 8.dp))
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                if (servers.isEmpty()) {
-                    if (searching) Searching() else NotSearching(actions::onOpenAppSettings)
-                } else {
-                    Column {
-                        servers.forEachIndexed { index, server ->
-                            ServerItem(server, enabled = !connecting, onClick = { actions.onServer(server) }, index)
-                        }
-                    }
+                Column {
+                    SmallActionRow(
+                        icon = R.drawable.ic_qr_code,
+                        title = stringResource(R.string.pairing_scan_code),
+                        detail = stringResource(R.string.connect_scan_detail),
+                        enabled = !busy,
+                        onClick = { actions.onScanCode(returnTo = null) },
+                        modifier = Modifier.testTag("btnScanCode"),
+                    )
+                    HorizontalDivider(
+                        thickness = Dp.Hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    SmallActionRow(
+                        icon = R.drawable.ic_public,
+                        title = stringResource(R.string.connect_enter_address),
+                        detail = stringResource(R.string.connect_enter_address_detail),
+                        enabled = !busy,
+                        onClick = actions::onEnterAddress,
+                        modifier = Modifier.testTag("btnEnterAddress"),
+                    )
                 }
             }
         }
 
-        ScanHint(enabled = !connecting, onClick = actions::onScanCode)
-
-        Column(
-            Modifier.padding(horizontal = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SectionTitle(R.string.connect_enter_address, Modifier)
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HostField(host, knownHosts, enabled = !connecting, onHostChange, actions::onConnect, Modifier.weight(1f))
-                Button(
-                    onClick = actions::onConnect,
-                    enabled = host.isNotBlank() && !connecting,
-                    modifier = Modifier.testTag("btnConnect"),
-                ) {
-                    Text(stringResource(R.string.connectdialog_connect))
-                }
-            }
-            TextButton(
-                onClick = actions::onPairByWords,
-                enabled = host.isNotBlank() && !connecting,
-                modifier = Modifier.testTag("btnTypeWords"),
-            ) {
-                Text(stringResource(R.string.pairing_type_words))
-            }
-            if (progress != null) {
-                Connecting(progress, actions::onCancel)
-            }
-        }
-
+        // Optional Section 3: Or play what's on this phone
         if (onPhone > 0) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SectionTitle(R.string.sync_connect_or_play, Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
+            val tablet = isTablet()
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle(R.string.sync_connect_or_play, Modifier.padding(horizontal = 8.dp))
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    OnPhoneItem(onPhone, connecting, actions::onPlayOnPhone)
+                    SmallActionRow(
+                        icon = if (tablet) R.drawable.ic_tablet else R.drawable.ic_smartphone,
+                        title = stringResource(if (tablet) R.string.sync_on_this_tablet else R.string.sync_on_this_phone),
+                        detail = pluralStringResource(
+                            if (busy) R.plurals.sync_connect_stops else R.plurals.sync_connect_songs,
+                            onPhone,
+                            onPhone,
+                        ),
+                        enabled = true,
+                        onClick = actions::onPlayOnPhone,
+                        modifier = Modifier.testTag("playOnPhone"),
+                    )
                 }
             }
         }
 
+        // Footer
         Text(
             stringResource(R.string.connect_requirements, stringResource(R.string.clementine_version)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
         )
     }
 }
 
-/** How to pair: scan Clementine's code, with the button that opens the camera to. */
 @Composable
-private fun ScanHint(enabled: Boolean, onClick: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth().testTag("scanHint"),
-    ) {
-        Row(
-            Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_qr_code),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(R.string.pairing_scan_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Button(onClick = onClick, enabled = enabled, modifier = Modifier.testTag("btnScanCode")) {
-                    Text(stringResource(R.string.pairing_scan_code))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(@StringRes text: Int, modifier: Modifier) {
+internal fun SectionTitle(@StringRes text: Int, modifier: Modifier = Modifier) {
     Text(
         stringResource(text),
         style = MaterialTheme.typography.titleSmall,
@@ -415,179 +424,311 @@ private fun SectionTitle(@StringRes text: Int, modifier: Modifier) {
     )
 }
 
-/** What's on this phone, to play without Clementine; while connecting, tapping it stops that. */
+/** A large row in "On your network": shows a computer, its paired status, or live progress with Cancel. */
 @Composable
-private fun OnPhoneItem(songs: Int, connecting: Boolean, onClick: () -> Unit) {
-    val tablet = isTablet()
-    ListItem(
-        headlineContent = { Text(stringResource(if (tablet) R.string.sync_on_this_tablet else R.string.sync_on_this_phone)) },
-        supportingContent = {
-            Text(
-                pluralStringResource(
-                    if (connecting) R.plurals.sync_connect_stops else R.plurals.sync_connect_songs,
-                    songs,
-                    songs,
-                ),
-            )
-        },
-        leadingContent = {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
+private fun ServerRow(
+    row: ConnectServerRow,
+    dimmed: Boolean,
+    onSelect: () -> Unit,
+    onCancel: () -> Unit,
+    index: Int,
+) {
+    val addressDetail = if (row.port == Clementine.DefaultPort) {
+        row.host
+    } else {
+        stringResource(R.string.connect_server_address, row.host, row.port)
+    }
+
+    if (row.busy) {
+        val statusText = stringResource(row.progressMessage!!)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 80.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics(mergeDescendants = true) {}
+                    .testTag("server$index"),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    painterResource(if (tablet) R.drawable.ic_tablet else R.drawable.ic_smartphone),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
+                LargeServerIcon()
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        row.name,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 18.sp,
+                            lineHeight = 24.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        statusText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick).testTag("playOnPhone"),
-    )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                TextButton(
+                    onClick = onCancel,
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("btnCancel"),
+                ) {
+                    Text(stringResource(R.string.dialog_cancel))
+                }
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 80.dp)
+                .alpha(if (dimmed) 0.45f else 1f)
+                .clickable(enabled = !dimmed, onClick = onSelect)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .testTag("server$index"),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LargeServerIcon()
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    row.name,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (row.paired) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_lock),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            stringResource(R.string.connect_server_paired, addressDetail),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Text(
+                        addressDetail,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Icon(
+                painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
 }
 
 @Composable
-private fun ServerItem(server: Server, enabled: Boolean, onClick: () -> Unit, index: Int) {
-    ListItem(
-        headlineContent = { Text(server.name) },
-        supportingContent = {
-            Text(stringResource(R.string.connect_server_address, server.host, server.port))
-        },
-        leadingContent = {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_computer),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
+private fun LargeServerIcon() {
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_computer),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/**
+ * A quieter row used in "Not listed?", "Or play what's on this phone", "Used before" and the
+ * pairing sheet.
+ */
+@Composable
+internal fun SmallActionRow(
+    @DrawableRes icon: Int,
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 68.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (!detail.isNullOrEmpty()) {
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(enabled = enabled, onClick = onClick).testTag("server$index"),
-    )
+        }
+        Icon(
+            painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+    }
 }
 
 @Composable
 private fun NotSearching(onOpenSettings: () -> Unit) {
-    Column(
-        Modifier.padding(16.dp).testTag("notSearching"),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 20.dp)
+            .testTag("notSearching"),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Text(stringResource(R.string.connect_not_searching), style = MaterialTheme.typography.bodyLarge)
-        Text(
-            stringResource(R.string.connect_not_searching_help),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(onOpenSettings, Modifier.testTag("openSettings")) {
-            Text(stringResource(R.string.open_settings))
+        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(R.drawable.ic_wifi_off),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(R.string.connect_nearby_devices_off),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                stringResource(R.string.connect_nearby_devices_off_help),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(
+                onClick = onOpenSettings,
+                modifier = Modifier.padding(top = 8.dp).testTag("openSettings"),
+            ) {
+                Text(stringResource(R.string.open_settings))
+            }
         }
     }
 }
 
 @Composable
 private fun Searching() {
-    Column(
-        Modifier.padding(16.dp).testTag("searching"),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 20.dp)
+            .semantics(mergeDescendants = true) {}
+            .testTag("searching"),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text(stringResource(R.string.connect_searching), style = MaterialTheme.typography.bodyLarge)
-        }
-        Text(
-            stringResource(R.string.connect_searching_help),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** The address to connect to, suggesting the ones connected to before. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HostField(
-    host: String,
-    knownHosts: List<String>,
-    enabled: Boolean,
-    onHostChange: (String) -> Unit,
-    onConnect: () -> Unit,
-    modifier: Modifier,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val suggestions = knownHosts.filter { it != host && it.contains(host, ignoreCase = true) }
-    val showSuggestions = expanded && enabled && suggestions.isNotEmpty()
-    ExposedDropdownMenuBox(
-        expanded = showSuggestions,
-        onExpandedChange = { expanded = it },
-        modifier = modifier,
-    ) {
-        OutlinedTextField(
-            value = host,
-            onValueChange = {
-                onHostChange(it.trim())
-                expanded = true
-            },
-            label = { Text(stringResource(R.string.connect_address)) },
-            placeholder = { Text("192.168.1.20") },
-            singleLine = true,
-            enabled = enabled,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Uri,
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Go,
-            ),
-            keyboardActions = KeyboardActions(onGo = {
-                expanded = false
-                if (host.isNotBlank()) {
-                    onConnect()
-                }
-            }),
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
-                .testTag("etIp"),
-        )
-        ExposedDropdownMenu(expanded = showSuggestions, onDismissRequest = { expanded = false }) {
-            suggestions.forEach { suggestion ->
-                DropdownMenuItem(
-                    text = { Text(suggestion) },
-                    onClick = {
-                        onHostChange(suggestion)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun Connecting(@StringRes progress: Int, onCancel: () -> Unit) {
-    Column(Modifier.fillMaxWidth().testTag("connecting")) {
-        LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(progress),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f),
+        Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(26.dp),
+                strokeWidth = 2.5.dp,
+                color = MaterialTheme.colorScheme.primary,
             )
-            TextButton(onClick = onCancel, modifier = Modifier.testTag("btnCancel")) {
-                Text(stringResource(android.R.string.cancel))
-            }
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                stringResource(R.string.connect_searching),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                stringResource(R.string.connect_searching_help),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
 
 /** About what the rest of the screen needs in portrait, with the system bars. */
-private val SPACE_BELOW_ICON = 640.dp
+private val SPACE_BELOW_ICON = 560.dp
 
 /** About what the header needs besides Clementine: the status bar, settings button and name. */
 private val SPACE_AROUND_ICON = 170.dp

@@ -112,10 +112,10 @@ class OpenPairingLinkTest {
         val controller = Robolectric.buildActivity(ConnectActivity::class.java).setup().also { this.controller = it }
         val state = ViewModelProvider(controller.get())[ConnectViewModel::class.java]
         while (state.dialog.value != null) state.dismissDialog()
-        state.showDialog(ConnectDialog.ScanCode)
+        state.showDialog(ConnectDialog.ScanCode())
 
         assertFalse(controller.get().onCodeScanned("https://example.com/"))
-        assertEquals(ConnectDialog.ScanCode, state.dialog.value)
+        assertEquals(ConnectDialog.ScanCode(), state.dialog.value)
 
         assertTrue(controller.get().onCodeScanned(link))
         assertTrue(state.dialog.value is ConnectDialog.PairFromLink)

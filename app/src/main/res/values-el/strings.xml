@@ -9,15 +9,10 @@
     <string name="connectdialog_download_data">Λήψη δεδομένων</string>
     <string name="connectdialog_error">Αδυναμία επικοινωνίας με το host</string>
     <string name="connectdialog_ip_hint">Εισάγετε διεύθυνση IP</string>
-    <string name="connect_intro">Επιλέξτε το Clementine που θέλετε να ελέγχετε. Πρέπει να βρίσκεται στο ίδιο δίκτυο Wi-Fi με αυτό το τηλέφωνο.</string>
     <string name="connect_on_network">Στο δίκτυό σας</string>
     <string name="connect_search_again">Νέα αναζήτηση</string>
     <string name="connect_searching">Αναζήτηση του Clementine…</string>
-    <string name="connect_searching_help">Δεν εμφανίζεται; Βεβαιωθείτε ότι το τηλεχειριστήριο δικτύου του είναι ενεργοποιημένο ή εισαγάγετε τη διεύθυνσή του παρακάτω.</string>
     <string name="connect_server_address">%1$s · θύρα %2$d</string>
-    <string name="connect_not_searching">Δεν γίνεται αναζήτηση σε αυτό το δίκτυο</string>
-    <string name="connect_not_searching_help">Χωρίς την άδεια «Συσκευές σε κοντινή απόσταση», το Clementine Remote δεν μπορεί να βρει το Clementine στο δίκτυό σας. Εισαγάγετε τη διεύθυνσή του παρακάτω ή ενεργοποιήστε την άδεια.</string>
-    <string name="connect_enter_address">Ή εισαγάγετε τη διεύθυνσή του</string>
     <string name="connect_address">Διεύθυνση</string>
     <string name="connect_requirements">Απαιτείται Clementine %1$s ή νεότερο, με ενεργοποιημένο το τηλεχειριστήριο δικτύου από τα Εργαλεία → Προτιμήσεις → Τηλεχειριστήριο δικτύου.</string>
 

@@ -120,10 +120,15 @@ public class MediaSessionDeviceTest {
         mContext.startActivity(new Intent(mContext, ConnectActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         // Already connected when another test connected first: the app shows straight away.
-        UiObject2 connect = mDevice.wait(
-                Until.findObject(By.res("btnConnect")), 10_000);
-        if (connect != null) {
-            connect.click();
+        UiObject2 enterAddress = mDevice.wait(
+                Until.findObject(By.res("btnEnterAddress")), 10_000);
+        if (enterAddress != null) {
+            enterAddress.click();
+            UiObject2 connect = mDevice.wait(
+                    Until.findObject(By.res("btnConnect")), 10_000);
+            if (connect != null) {
+                connect.click();
+            }
         }
         assertNotNull("Not connected", mDevice.wait(
                 Until.findObject(By.res("navQueue")), TIMEOUT));

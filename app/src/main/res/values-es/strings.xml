@@ -9,15 +9,10 @@
     <string name="connectdialog_download_data">Descargando datos</string>
     <string name="connectdialog_error">No se pudo contactar con el anfitrión</string>
     <string name="connectdialog_ip_hint">Introduzca la dirección IP</string>
-    <string name="connect_intro">Elija el Clementine que quiere controlar. Debe estar en la misma red wifi que este teléfono.</string>
     <string name="connect_on_network">En su red</string>
     <string name="connect_search_again">Buscar nuevamente</string>
     <string name="connect_searching">Buscando a Clementine…</string>
-    <string name="connect_searching_help">¿No aparece? Cerciórese de que el mando de red esté activado o introduzca su dirección:</string>
     <string name="connect_server_address">%1$s · puerto %2$d</string>
-    <string name="connect_not_searching">No se está buscando en esta red</string>
-    <string name="connect_not_searching_help">Sin el permiso «Dispositivos cercanos», el control remoto de Clementine no puede encontrar Clementine en su red. Introduzca su dirección a continuación o active el permiso.</string>
-    <string name="connect_enter_address">O introduzca su dirección</string>
     <string name="connect_address">Dirección</string>
     <string name="connect_requirements">Requiere Clementine %1$s o una versión posterior, con la opción Herramientas ▸ Preferencias ▸ Mando de red.</string>
 

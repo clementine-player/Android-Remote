@@ -21,6 +21,7 @@ import de.qspool.clementineremote.ui.connect.ConnectActions
 import de.qspool.clementineremote.ui.connect.ConnectContent
 import de.qspool.clementineremote.ui.connect.ConnectDialog
 import de.qspool.clementineremote.ui.connect.ConnectDialogs
+import de.qspool.clementineremote.ui.connect.ConnectProgress
 import de.qspool.clementineremote.ui.connect.Server
 import de.qspool.clementineremote.ui.settings.SettingsActions
 import de.qspool.clementineremote.ui.settings.SettingsScreen
@@ -90,7 +91,7 @@ class AccessibilityDeviceTest {
     }
 
     private val connectActions = object : ConnectActions {
-        override fun onConnect() {}
+        override fun onConnect(host: String) {}
         override fun onServer(server: Server) {}
         override fun onCancel() {}
         override fun onSearchAgain() {}
@@ -104,13 +105,66 @@ class AccessibilityDeviceTest {
     @Test
     fun connectScreen() = check {
         ConnectContent(
-            host = "192.168.1.20",
-            knownHosts = emptyList(),
-            servers = listOf(Server("Living room", "192.168.1.20", 5500)),
+            servers = listOf(
+                Server("Living room", "192.168.1.20", 5500, paired = true),
+                Server("Study", "192.168.1.21", 5501, paired = false),
+            ),
             searching = true,
             progress = null,
-            onHostChange = {},
             actions = connectActions,
+        )
+    }
+
+    @Test
+    fun connectConnecting() = check {
+        ConnectContent(
+            servers = listOf(
+                Server("Living room", "192.168.1.20", 5500, paired = true),
+                Server("Study", "192.168.1.21", 5501, paired = false),
+            ),
+            searching = true,
+            progress = ConnectProgress(R.string.connect_connecting, "192.168.1.20", 5500, "Living room"),
+            actions = connectActions,
+        )
+    }
+
+    @Test
+    fun connectSearching() = check {
+        ConnectContent(
+            servers = emptyList(),
+            searching = true,
+            progress = null,
+            actions = connectActions,
+        )
+    }
+
+    @Test
+    fun connectPermissionRefused() = check {
+        ConnectContent(
+            servers = emptyList(),
+            searching = false,
+            progress = null,
+            actions = connectActions,
+        )
+    }
+
+    @Test
+    fun enterAddressSheet() = check(dialog = true) {
+        ConnectDialogs(
+            dialog = ConnectDialog.EnterAddress,
+            actions = connectActions,
+            onDismiss = {},
+            host = "192.168.1.20",
+            knownHosts = listOf("192.168.1.20", "10.0.2.2"),
+        )
+    }
+
+    @Test
+    fun pairChooserSheet() = check(dialog = true) {
+        ConnectDialogs(
+            dialog = ConnectDialog.PairChooser("192.168.1.20", 5500, "living-room", needed = true),
+            actions = connectActions,
+            onDismiss = {},
         )
     }
 

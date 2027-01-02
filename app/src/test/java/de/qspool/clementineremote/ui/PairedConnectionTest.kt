@@ -155,10 +155,41 @@ class PairedConnectionTest {
     }
 
     @Test
-    fun aClementineOnlyForPairedDevicesOffersToPair() {
+    fun aClementineOnlyForPairedDevicesOpensThePairingSheetDirectly() {
         val controller = activity()
         disconnect(controller, ReasonDisconnect.Not_Authenticated)
-        assertEquals(ConnectDialog.PairingNeeded("192.168.1.20", 5500, "zem"), dialog(controller))
+        assertEquals(ConnectDialog.PairChooser("192.168.1.20", 5500, "zem", again = false, needed = true), dialog(controller))
+    }
+
+    @Test
+    fun pairAgainOpensThePairingSheetWithAgainFlag() {
+        val controller = activity()
+        controller.get().onPairAgain("192.168.1.20", 5501, "zem")
+        assertEquals(ConnectDialog.PairChooser("192.168.1.20", 5501, "zem", again = true, needed = false), dialog(controller))
+    }
+
+    @Test
+    fun returningFromPlayerWithExtraPairOpensThePairingSheet() {
+        val controller = activity()
+        val data = android.content.Intent().putExtra(ConnectActivity.EXTRA_PAIR, true)
+        controller.get().onPlayerResult(ConnectActivity.RESULT_DISCONNECT, data)
+        assertEquals(ConnectDialog.PairChooser("192.168.1.20", 5500, "zem", again = false, needed = false), dialog(controller))
+    }
+
+    @Test
+    fun serversFoundMarksPairedUnpairedAndMismatchedTag() {
+        pairZem()
+        val controller = activity()
+        val servers = listOf(
+            de.qspool.clementineremote.ui.connect.Server("zem", "192.168.1.37", 5500, RemoteKeys.zeroconfTag("zem-id")),
+            de.qspool.clementineremote.ui.connect.Server("marvin", "192.168.1.40", 5500, RemoteKeys.zeroconfTag("marvin-id")),
+            de.qspool.clementineremote.ui.connect.Server("impostor", "192.168.1.20", 5500, RemoteKeys.zeroconfTag("other-id")),
+        )
+        controller.get().serversFound(servers)
+        val marked = ViewModelProvider(controller.get())[ConnectViewModel::class.java].servers.value
+        assertTrue(marked[0].paired)
+        assertFalse(marked[1].paired)
+        assertFalse(marked[2].paired)
     }
 
     @Test
