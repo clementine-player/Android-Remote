@@ -116,6 +116,9 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     /** Whether to play what's on this phone when shown next, as the app's shortcut asks. */
     private var playOnPhoneOnResume = false
 
+    /** A pairing link opened the app: stay on this screen to ask, leaving any Clementine connected to. */
+    private var pairingLinkOnResume = false
+
     /**
      * While auto-connecting, the Clementine being connected to, to look for on the network if its
      * saved address doesn't work.
@@ -201,6 +204,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         }
         // Not connecting to the last Clementine while asking: this may be another.
         doAutoConnect = false
+        pairingLinkOnResume = true
         val link = PairingLink.fromUri(uri.toString())
         if (link == null) {
             state.showDialog(ConnectDialog.Message(getString(R.string.pairing_failed_title), getString(R.string.pairing_bad_link)))
@@ -305,6 +309,10 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         val link = PairingLink.fromUri(text) ?: return false
         // Not connecting to the last Clementine while asking: this may be another.
         doAutoConnect = false
+        // Closes the camera, or the question would wait for it.
+        if (state.dialog.value == ConnectDialog.ScanCode) {
+            state.dismissDialog()
+        }
         offerToPair(link)
         return true
     }
@@ -383,10 +391,15 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
             return
         }
 
-        // Connected already: open the player.
+        // Connected already: open the player, unless there's a pairing link to ask about here.
+        val pairingLink = pairingLinkOnResume
+        pairingLinkOnResume = false
         if (!state.isConnecting && App.ClementineConnection?.isConnected == true) {
-            showPlayerDialog()
-            return
+            if (!pairingLink) {
+                showPlayerDialog()
+                return
+            }
+            RemoteRepository.send(ClementineMessage.getMessage(MsgType.DISCONNECT))
         }
 
         // Discovery is multicast on the network this phone is on, which Android 17 only allows
