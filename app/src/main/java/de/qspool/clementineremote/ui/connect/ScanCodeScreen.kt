@@ -131,7 +131,7 @@ fun ScanCodeScreen(
     }
 }
 
-/** The back camera's picture, reading the QR codes in it and passing [onCode] each new one. */
+/** The camera's picture, the back one's if there is one, reading the QR codes in it and passing [onCode] each new one. */
 @Composable
 private fun CameraPreview(onCode: (String) -> Unit) {
     val context = LocalContext.current
@@ -146,7 +146,10 @@ private fun CameraPreview(onCode: (String) -> Unit) {
         var last: String? = null
         val futureProvider = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
+        var disposed = false
         futureProvider.addListener({
+            // Closed before the camera was ready.
+            if (disposed) return@addListener
             val cameras = futureProvider.get()
             provider = cameras
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
@@ -162,9 +165,13 @@ private fun CameraPreview(onCode: (String) -> Unit) {
                 }
             }
             cameras.unbindAll()
-            cameras.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+            // Some tablets and Chromebooks only have a front camera.
+            val camera = listOf(CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA)
+                .firstOrNull(cameras::hasCamera) ?: return@addListener
+            cameras.bindToLifecycle(lifecycleOwner, camera, preview, analysis)
         }, ContextCompat.getMainExecutor(context))
         onDispose {
+            disposed = true
             provider?.unbindAll()
             analysisExecutor.shutdown()
         }

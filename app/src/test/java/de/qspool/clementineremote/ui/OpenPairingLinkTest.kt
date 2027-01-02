@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import de.qspool.clementineremote.App
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.Clementine
+import de.qspool.clementineremote.backend.ClementinePlayerConnection
 import de.qspool.clementineremote.backend.ClementineService
 import de.qspool.clementineremote.backend.pairing.Pairing
 import de.qspool.clementineremote.backend.pairing.PairingResult
@@ -18,6 +19,7 @@ import de.qspool.clementineremote.ui.connect.ConnectDialog
 import de.qspool.clementineremote.ui.connect.ConnectViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -55,6 +57,7 @@ class OpenPairingLinkTest {
     @After
     fun tearDown() {
         controller?.pause()?.stop()?.destroy()
+        App.ClementineConnection = null
     }
 
     private fun open(uri: String): ConnectDialog? {
@@ -88,6 +91,29 @@ class OpenPairingLinkTest {
             ConnectDialog.Message(application.getString(R.string.pairing_failed_title), application.getString(R.string.pairing_bad_link)),
             open(link.replace("v=1", "v=2")),
         )
+    }
+
+    @Test
+    fun asksEvenWhenConnected() {
+        App.ClementineConnection = object : ClementinePlayerConnection() {
+            override fun isConnected() = true
+        }
+        assertTrue(open(link) is ConnectDialog.PairFromLink)
+        assertNull(shadowOf(controller!!.get()).nextStartedActivityForResult)
+    }
+
+    @Test
+    fun scanningACodeClosesTheCameraToAsk() {
+        val controller = Robolectric.buildActivity(ConnectActivity::class.java).setup().also { this.controller = it }
+        val state = ViewModelProvider(controller.get())[ConnectViewModel::class.java]
+        while (state.dialog.value != null) state.dismissDialog()
+        state.showDialog(ConnectDialog.ScanCode)
+
+        assertFalse(controller.get().onCodeScanned("https://example.com/"))
+        assertEquals(ConnectDialog.ScanCode, state.dialog.value)
+
+        assertTrue(controller.get().onCodeScanned(link))
+        assertTrue(state.dialog.value is ConnectDialog.PairFromLink)
     }
 
     @Test
