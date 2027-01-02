@@ -8,6 +8,8 @@
 #   instance's metadata (clementine-auth-code), never from this file.
 # - clementine-demo-reset.timer replaces the container every night with a fresh one from the
 #   newest image: whatever a visitor changed is gone, and new Clementine releases come in.
+# - clementine-demo-check.timer restarts it when port 5500 stops answering. Restart=always only
+#   sees the container exit, and Docker can go on saying it runs when Clementine has crashed.
 # - Container-Optimized OS's own firewall only lets SSH in, so the service opens port 5500.
 
 write_files:
@@ -41,7 +43,7 @@ write_files:
 
       [Service]
       Type=oneshot
-      ExecStart=/bin/systemctl restart clementine-demo.service
+      ExecStart=/usr/bin/systemctl restart clementine-demo.service
 
   - path: /etc/systemd/system/clementine-demo-reset.timer
     permissions: "0644"
@@ -55,6 +57,56 @@ write_files:
       [Install]
       WantedBy=timers.target
 
+  # Run with bash, as Container-Optimized OS may mount /etc noexec.
+  - path: /etc/clementine-demo-check.sh
+    permissions: "0644"
+    content: |
+      # Restarts the demo Clementine if nothing answers on port 5500.
+      set -u
+      # Without nc, a demo that answers would look down.
+      command -v nc > /dev/null || { echo "There's no nc to check with" >&2; exit 1; }
+      # Whether it's been up long enough to answer: it needs a while to start. While it isn't
+      # active, systemd is starting it again already.
+      should_answer() {
+        local since uptime
+        [ "$(systemctl show clementine-demo.service -P ActiveState)" = active ] || return 1
+        since=$(systemctl show clementine-demo.service -P ActiveEnterTimestampMonotonic)
+        read -r uptime _ < /proc/uptime
+        [ $(( ${uptime%.*} - since / 1000000 )) -ge 300 ]
+      }
+      should_answer || exit 0
+      for _ in 1 2 3; do
+        nc -z -w 5 127.0.0.1 5500 && exit 0
+        sleep 5
+      done
+      # Unless something else, such as the nightly reset, restarted it meanwhile.
+      should_answer || exit 0
+      echo "Nothing answers on port 5500: restarting the demo Clementine"
+      systemctl restart clementine-demo.service
+
+  - path: /etc/systemd/system/clementine-demo-check.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Restart the demo Clementine if it stopped answering
+
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/bash /etc/clementine-demo-check.sh
+
+  - path: /etc/systemd/system/clementine-demo-check.timer
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Check every minute that the demo Clementine answers
+
+      [Timer]
+      OnActiveSec=1min
+      OnUnitInactiveSec=1min
+
+      [Install]
+      WantedBy=timers.target
+
 runcmd:
   - systemctl daemon-reload
-  - systemctl start clementine-demo.service clementine-demo-reset.timer
+  - systemctl start clementine-demo.service clementine-demo-reset.timer clementine-demo-check.timer

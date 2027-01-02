@@ -294,7 +294,8 @@ address and auth code are in both stores' review notes.
   Compute Engine's free tier covers. The project has nothing else in it, and the VM no service
   account, so it holds no credentials. `scripts/demo-cloud-init.yaml` runs the container, with
   host networking, and replaces it with a fresh one from the newest image every night, so
-  whatever a visitor changed is gone.
+  whatever a visitor changed is gone. It also restarts Clementine within a few minutes if port
+  5500 stops answering.
 - Clementine's auth code is the only thing keeping strangers out, so it's random, kept in the
   VM's metadata (`clementine-auth-code`), and never committed. The demo has no saved radio
   streams (`SAVED_RADIO=0`): it would relay SomaFM's stations to anyone.
