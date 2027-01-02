@@ -79,6 +79,7 @@ import de.qspool.clementineremote.backend.push.Pushes
 import de.qspool.clementineremote.ui.connect.AutoConnectTarget
 import de.qspool.clementineremote.ui.connect.ConnectActions
 import de.qspool.clementineremote.ui.connect.ConnectDialog
+import de.qspool.clementineremote.ui.connect.ConnectList
 import de.qspool.clementineremote.ui.connect.ConnectScreen
 import de.qspool.clementineremote.ui.connect.ConnectViewModel
 import de.qspool.clementineremote.ui.connect.Server
@@ -238,21 +239,18 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         }
     }
 
-    override fun onPairByWords() {
-        val host = state.host.value.trim()
-        if (host.isEmpty()) {
-            return
-        }
-        val name = serverName?.takeIf { state.servers.value.any { it.name == serverName && it.host == host } } ?: host
-        state.showDialog(ConnectDialog.PairByWords(host, port(), name))
+    override fun onEnterAddress() {
+        state.showDialog(ConnectDialog.EnterAddress)
     }
 
-    override fun onPair(host: String, port: Int, name: String) {
-        state.showDialog(ConnectDialog.PairByWords(host, port, name))
+    override fun onTypeWords(chooser: ConnectDialog.PairChooser) {
+        state.replaceDialog(
+            ConnectDialog.PairByWords(chooser.host, chooser.port, chooser.name, chooser.again, returnTo = chooser),
+        )
     }
 
     override fun onPairAgain(host: String, port: Int, name: String) {
-        state.showDialog(ConnectDialog.PairByWords(host, port, name, again = true))
+        state.showDialog(ConnectDialog.PairChooser(host, port, name, again = true, needed = false))
     }
 
     /**
@@ -289,20 +287,33 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         val psk = Psk(RemoteKeys.PAIRING_IDENTITY, RemoteKeys.pairingKey(code))
         // Pairing again with the Clementine at that address replaces this phone's record there.
         val replaces = pairingStore.pairingAt(dialog.host, dialog.port)?.deviceId
-        pair(listOf(dialog.host), dialog.port, psk, expectedServerId = null, replaces)
+        pair(listOf(dialog.host), dialog.port, dialog.name, psk, expectedServerId = null, replaces)
     }
 
     override fun onPairWithLink(link: PairingLink) {
         val psk = Psk(RemoteKeys.LINK_IDENTITY, RemoteKeys.linkKey(link.linkSecret))
-        pair(link.hosts, link.port, psk, link.serverId, pairingStore.get(link.serverId)?.deviceId)
+        val lastIp = preferences.getString(SharedPreferencesKeys.SP_KEY_IP, null)
+        val lastName = preferences.getString(SharedPreferencesKeys.SP_KEY_NAME, null)
+        val knownName = lastName?.takeIf { it.isNotEmpty() && lastIp in link.hosts }
+        pair(link.hosts, link.port, knownName, psk, link.serverId, pairingStore.get(link.serverId)?.deviceId)
     }
 
-    override fun onScanCode() {
+    override fun onScanCode(returnTo: ConnectDialog.PairChooser?) {
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
-            state.showDialog(ConnectDialog.Message(getString(R.string.pairing_failed_title), getString(R.string.pairing_no_camera)))
+            state.replaceDialog(
+                ConnectDialog.Message(getString(R.string.pairing_failed_title), getString(R.string.pairing_no_camera)),
+            )
+            if (returnTo != null) {
+                state.showDialog(returnTo)
+            }
             return
         }
-        state.showDialog(ConnectDialog.ScanCode)
+        val scan = ConnectDialog.ScanCode(returnTo = returnTo)
+        if (returnTo != null) {
+            state.replaceDialog(scan)
+        } else {
+            state.showDialog(scan)
+        }
     }
 
     override fun onCodeScanned(text: String): Boolean {
@@ -310,8 +321,8 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         // Not connecting to the last Clementine while asking: this may be another.
         doAutoConnect = false
         // Closes the camera, or the question would wait for it.
-        if (state.dialog.value == ConnectDialog.ScanCode) {
-            state.dismissDialog()
+        if (state.dialog.value is ConnectDialog.ScanCode) {
+            state.replaceDialog(null)
         }
         offerToPair(link)
         return true
@@ -321,7 +332,14 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
      * Pairs over [psk] with the Clementine at the first of [hosts] that takes it, and then connects
      * to it there. Only the foreground pairs, so this does nothing once the activity is out of sight.
      */
-    private fun pair(hosts: List<String>, port: Int, psk: Psk, expectedServerId: String?, replacesDeviceId: String?) {
+    private fun pair(
+        hosts: List<String>,
+        port: Int,
+        name: String?,
+        psk: Psk,
+        expectedServerId: String?,
+        replacesDeviceId: String?,
+    ) {
         if (isFinishing || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || hosts.isEmpty()) {
             return
         }
@@ -329,7 +347,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         autoConnectTarget = null
         canceled = false
         pairingJob?.cancel()
-        state.showProgress(R.string.pairing_in_progress)
+        state.showProgress(R.string.connect_pairing, hosts.first(), port, name)
         val clientName = deviceName()
         pairingJob = lifecycleScope.launch {
             val (host, result) = withContext(Dispatchers.IO) {
@@ -338,18 +356,19 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
             pairingJob = null
             state.hideProgress()
             if (!canceled) {
-                paired(host, port, result)
+                paired(host, port, name, result)
             }
         }
     }
 
-    private fun paired(host: String, port: Int, result: PairingResult) {
+    private fun paired(host: String, port: Int, name: String?, result: PairingResult) {
         @StringRes val failure = when (result) {
             is PairingResult.Paired -> {
                 pairingStore.put(result.pairing)
                 pairingStore.rememberAddress(result.pairing.serverId, host, port)
+                refreshPairedStatus()
                 state.setHost(host)
-                serverName = null
+                serverName = name?.takeIf { it.isNotEmpty() && it != host }
                 preferences.edit { putString(SharedPreferencesKeys.SP_KEY_PORT, port.toString()) }
                 connect()
                 return
@@ -383,6 +402,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     override fun onResume() {
         super.onResume()
         showOnPhone()
+        refreshPairedStatus()
 
         if (playOnPhoneOnResume) {
             playOnPhoneOnResume = false
@@ -559,7 +579,12 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         onRequestPermissions(listOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
     }
 
-    override fun onConnect() {
+    override fun onConnect(host: String) {
+        val trimmed = host.trim()
+        if (trimmed.isEmpty()) {
+            return
+        }
+        state.setHost(trimmed)
         serverName = null
         connect()
     }
@@ -656,7 +681,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     /** Shows how far connecting has got. */
     fun showProgress(@StringRes progress: Int) {
         if (!canceled) {
-            state.showProgress(progress)
+            state.updateProgress(progress)
         }
     }
 
@@ -675,6 +700,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         autoConnectTarget = null
         canceled = false
         val ip = state.host.value
+        val targetPort = port()
         knownIps.add(ip)
         state.setKnownHosts(knownIps)
         preferences.edit {
@@ -684,7 +710,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
             putStringSet(SharedPreferencesKeys.SP_KNOWN_IP, knownIps)
         }
 
-        state.showProgress(R.string.connectdialog_connecting)
+        state.showProgress(R.string.connect_connecting, ip, targetPort, serverName)
 
         // Started, so it isn't stopped on unbindService.
         val serviceIntent = Intent(this, ClementineService::class.java)
@@ -810,8 +836,9 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
                 state.showDialog(ConnectDialog.AuthCode)
             } else if (reason == ReasonDisconnect.Not_Authenticated) {
                 // Clementine only allows paired devices, and this one connected in the clear.
+                // Open the pairing chooser directly, with no alert first.
                 val host = state.host.value
-                state.showDialog(ConnectDialog.PairingNeeded(host, port(), nameOf(host)))
+                state.showDialog(ConnectDialog.PairChooser(host, port(), nameOf(host), again = false, needed = true))
             } else if (reason == ReasonDisconnect.Device_Forgotten) {
                 deviceForgotten()
             } else if (reason == ReasonDisconnect.Not_Local_Network) {
@@ -841,6 +868,7 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         val pairing = pairingStore.pairingAt(host, port) ?: return
         pairingStore.forget(pairing.serverId)
         Pushes.forget(this, pairing.serverId)
+        refreshPairedStatus()
         state.showDialog(ConnectDialog.Removed(host, port, nameOf(host)))
     }
 
@@ -849,18 +877,27 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == ID_PLAYER_DIALOG) {
-            if (resultCode == RESULT_CANCELED || resultCode == RESULT_QUIT) {
-                finish()
-            } else if (resultCode == RESULT_CONNECT) {
-                connectOnResume = true
-            } else {
-                doAutoConnect = false
-                if (data?.getBooleanExtra(EXTRA_PAIR, false) == true) {
-                    // Pair from the connection sheet: with the Clementine just left.
-                    onPairByWords()
-                } else {
-                    watchForNewAddress()
+            onPlayerResult(resultCode, data)
+        }
+    }
+
+    @VisibleForTesting
+    internal fun onPlayerResult(resultCode: Int, data: Intent?) {
+        if (resultCode == RESULT_CANCELED || resultCode == RESULT_QUIT) {
+            finish()
+        } else if (resultCode == RESULT_CONNECT) {
+            connectOnResume = true
+        } else {
+            doAutoConnect = false
+            if (data?.getBooleanExtra(EXTRA_PAIR, false) == true) {
+                // Pair from the connection sheet: with the Clementine just left.
+                val host = preferences.getString(SharedPreferencesKeys.SP_KEY_IP, null)
+                    ?.trim().orEmpty().ifEmpty { state.host.value.trim() }
+                if (host.isNotEmpty()) {
+                    state.showDialog(ConnectDialog.PairChooser(host, port(), nameOf(host), again = false, needed = false))
                 }
+            } else {
+                watchForNewAddress()
             }
         }
     }
@@ -896,8 +933,15 @@ class ConnectActivity : ComponentActivity(), ConnectActions {
     /** [servers] are the Clementines on the network now. */
     @VisibleForTesting
     internal fun serversFound(servers: List<Server>) {
-        state.setServers(servers)
-        autoConnect(servers)
+        state.setServers(ConnectList.withPairedStatus(servers, pairingStore))
+        autoConnect(state.servers.value)
+    }
+
+    private fun refreshPairedStatus() {
+        val current = state.servers.value
+        if (current.isNotEmpty()) {
+            state.setServers(ConnectList.withPairedStatus(current, pairingStore))
+        }
     }
 
     /**

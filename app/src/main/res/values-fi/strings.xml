@@ -9,15 +9,10 @@
     <string name="connectdialog_download_data">Ladataan dataa</string>
     <string name="connectdialog_error">Ei yhteyttä isäntään</string>
     <string name="connectdialog_ip_hint">Anna IP-osoite</string>
-    <string name="connect_intro">Valitse Clementine, jota haluat ohjata. Sen täytyy olla samassa wifi-verkossa kuin tämä puhelin.</string>
     <string name="connect_on_network">Sinun verkossa</string>
     <string name="connect_search_again">Etsi uudelleen</string>
     <string name="connect_searching">Kutsutaan Clementine…</string>
-    <string name="connect_searching_help">Eikö laite näy\? Varmista, että sen kauko-ohjain on päällä tai anna sen osoite.</string>
     <string name="connect_server_address">%1$s · portti %2$d</string>
-    <string name="connect_not_searching">Ei etsitä tästä verkosta</string>
-    <string name="connect_not_searching_help">Ilman ”Lähellä olevat laitteet” -käyttöoikeutta Clementine Remote ei löydä Clementineä verkostasi. Anna sen osoite alle tai ota käyttöoikeus käyttöön.</string>
-    <string name="connect_enter_address">tai anna sen osoite</string>
     <string name="connect_address">Osoitteet</string>
     <string name="connect_requirements">Vaatii Clementine %1$s tai uudemman, sekä asetuksen Työkalut → Asetukset → Kauko-ohjaus käytössä.</string>
 

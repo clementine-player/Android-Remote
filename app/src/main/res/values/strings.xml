@@ -9,15 +9,32 @@
     <string name="connectdialog_download_data">Downloading data</string>
     <string name="connectdialog_error">Could not reach host</string>
     <string name="connectdialog_ip_hint">Enter IP address</string>
-    <string name="connect_intro">Pick the Clementine you want to control. It needs to be on the same Wi-Fi as this phone.</string>
     <string name="connect_on_network">On your network</string>
     <string name="connect_search_again">Search again</string>
     <string name="connect_searching">Looking for Clementine…</string>
-    <string name="connect_searching_help">Not showing up? Check that its network remote is turned on, or enter its address below.</string>
+    <!-- On the connect screen, under "Looking for Clementine…", when no Clementine has been found on the network yet. -->
+    <string name="connect_searching_help">Is it running on your computer? This phone needs to be on the same Wi-Fi.</string>
     <string name="connect_server_address">%1$s · port %2$d</string>
-    <string name="connect_not_searching">Not looking on this network</string>
-    <string name="connect_not_searching_help">Without the Nearby devices permission, Clementine Remote can\'t find Clementine on your network. Enter its address below, or turn the permission on.</string>
-    <string name="connect_enter_address">Or enter its address</string>
+    <!-- On the connect screen, on a computer's row when this device is paired with it. %1$s is the computer's address (and port, if not the default). -->
+    <string name="connect_server_paired">Paired · %1$s</string>
+    <!-- On the connect screen, on a computer's row while connecting to it. -->
+    <string name="connect_connecting">Connecting…</string>
+    <!-- On the connect screen, on a computer's row while pairing with it. -->
+    <string name="connect_pairing">Pairing…</string>
+    <!-- On the connect screen, when the Nearby devices permission was refused. -->
+    <string name="connect_nearby_devices_off">Nearby devices is off</string>
+    <!-- On the connect screen, under "Nearby devices is off", when the Nearby devices permission was refused. -->
+    <string name="connect_nearby_devices_off_help">Turn on the Nearby devices permission so this app can find Clementine on your network.</string>
+    <!-- Section heading on the connect screen, above other ways to connect when a computer isn't shown under "On your network". -->
+    <string name="connect_not_listed">Not listed?</string>
+    <!-- Detail line under "Scan the code" on the connect screen. -->
+    <string name="connect_scan_detail">Shown on your computer</string>
+    <!-- Row on the connect screen, and title of the sheet it opens, to connect by typing a computer's IP address or host name. -->
+    <string name="connect_enter_address">Enter the address</string>
+    <!-- Detail line under "Enter the address" on the connect screen, giving an example IP address. -->
+    <string name="connect_enter_address_detail">Such as 192.168.1.20</string>
+    <!-- Section heading in the "Enter the address" sheet, above addresses connected to before. -->
+    <string name="connect_used_before">Used before</string>
     <string name="connect_address">Address</string>
     <string name="connect_requirements">Needs Clementine %1$s or later, with Tools → Preferences → Network Remote turned on.</string>
 
@@ -508,7 +525,7 @@
     <string name="sync_on_phone_tab">On phone</string>
     <!-- The same tab on a tablet. Keep it short, as for "On phone". -->
     <string name="sync_on_tablet_tab">On tablet</string>
-    <!-- On the connect screen, under "Or enter its address": instead of connecting, play the music
+    <!-- On the connect screen, under "Not listed?": instead of connecting, play the music
          saved on the phone. -->
     <string name="sync_connect_or_play">Or play what\'s on this phone</string>
     <!-- On the connect screen, under On this phone: how many songs are saved on the phone. -->
@@ -616,9 +633,7 @@
     <!-- Pairing this device with Clementine, so that their connection is encrypted. "Network
          Remote settings" names the page of Clementine's settings, and "Pair a device" a section of
          it. -->
-    <!-- On the connect screen, beside a QR code icon and above the button that opens the camera: how to pair. -->
-    <string name="pairing_scan_hint">Quickest and safest: scan the code in Clementine\'s Network Remote settings.</string>
-    <!-- Button on the connect screen: opens the camera, in the app, to scan Clementine's pairing code. -->
+    <!-- Row on the connect screen and in the pairing sheet: opens the camera, in the app, to scan Clementine's pairing code. -->
     <string name="pairing_scan_code">Scan the code</string>
     <!-- Title of the screen showing the camera, to scan Clementine's pairing code. -->
     <string name="pairing_scanner_title">Scan Clementine\'s code</string>
@@ -627,9 +642,17 @@
     <!-- On the screen showing the camera: the camera saw a QR code, but not one of Clementine's pairing codes. -->
     <string name="pairing_scanner_not_a_code">That isn\'t a Clementine pairing code. Point the camera at the code in Clementine\'s Network Remote settings.</string>
     <!-- On the screen showing the camera, when this app isn't allowed to use it. -->
-    <string name="pairing_camera_denied">Clementine Remote isn\'t allowed to use the camera. Allow it in this app\'s settings to scan the code, or type the words instead.</string>
-    <!-- Button on the connect screen: pair with the Clementine at the address typed in, by typing the words it shows. -->
+    <string name="pairing_camera_denied">Clementine Remote isn\'t allowed to use the camera. Allow it in this app\'s settings to scan the code. To type the words instead, pick your computer or enter the address.</string>
+    <!-- Row in the pairing sheet: pair with Clementine by typing the eight words it shows. -->
     <string name="pairing_type_words">Type the words</string>
+    <!-- In the pairing sheet, telling the user where to find the pairing code in Clementine on their computer. -->
+    <string name="pairing_chooser_text">Open Tools → Preferences → Network Remote on that computer, and look under Pair a device.</string>
+    <!-- First sentence in the pairing sheet when Clementine refused an unpaired device. %1$s is the computer's name or address. -->
+    <string name="pairing_chooser_needed">Clementine on %1$s only connects to paired devices.</string>
+    <!-- Detail line under "Scan the code" in the pairing sheet. -->
+    <string name="pairing_chooser_scan_detail">Point your camera at the screen</string>
+    <!-- Detail line under "Type the words" in the pairing sheet. -->
+    <string name="pairing_chooser_words_detail">Eight words, shown with the code</string>
     <!-- Title of the question asked after scanning Clementine's pairing code. %1$s is the address, such as 192.168.1.20. -->
     <string name="pairing_link_title">Pair with Clementine at %1$s?</string>
     <!-- Text of the question asked after scanning Clementine's pairing code. -->
@@ -644,7 +667,7 @@
     <string name="pairing_replace_only_if">Only do this if Clementine on %1$s asked you to pair again.</string>
     <!-- Button: pair again, replacing this device's pairing. -->
     <string name="pairing_replace">Replace</string>
-    <!-- Title of the sheet where the pairing words are typed. %1$s is the computer's name or address. -->
+    <!-- Title of the pairing sheet and the word-entry sheet. %1$s is the computer's name or address. -->
     <string name="pairing_words_title">Pair with %1$s</string>
     <!-- Text of the sheet where the pairing words are typed. -->
     <string name="pairing_words_text">Type the eight words shown in Clementine\'s Network Remote settings, under Pair a device.</string>
@@ -656,8 +679,6 @@
     <string name="pairing_word_box">Word %1$d</string>
     <!-- Button on the sheet where the pairing words are typed: opens the camera, to scan Clementine's code. -->
     <string name="pairing_scan_instead">Scan the code instead</string>
-    <!-- Shown while pairing with Clementine. -->
-    <string name="pairing_in_progress">Pairing with Clementine</string>
     <!-- Title of the message shown when pairing didn't work. -->
     <string name="pairing_failed_title">Couldn\'t pair</string>
     <!-- Pairing didn't work: nothing answered. %1$s is the address, such as 192.168.1.20. -->
@@ -671,7 +692,7 @@
     <!-- Something that isn't a pairing code Clementine made was opened as one. -->
     <string name="pairing_bad_link">This isn\'t a pairing code this version of the app can use. Scan the code in Clementine\'s Network Remote settings again.</string>
     <!-- No camera to scan Clementine's code with. -->
-    <string name="pairing_no_camera">This device has no camera to scan the code with. Type the words instead.</string>
+    <string name="pairing_no_camera">This device has no camera to scan the code with. To type the words instead, pick your computer or enter the address.</string>
     <!-- Title of the message shown when what answered at a paired Clementine's address couldn't prove it's that Clementine. %1$s is the computer's name or address. -->
     <string name="pairing_identity_changed_title">%1$s\'s identity has changed</string>
     <!-- Text of the same message. %1$s is the computer's name or address. -->
@@ -680,15 +701,11 @@
     <string name="pairing_removed_title">Removed from %1$s</string>
     <!-- Text of the same message. %1$s is the computer's name or address. -->
     <string name="pairing_removed_text">This device was removed from %1$s\'s paired devices. To use %1$s from this device again, pair it again.</string>
-    <!-- Title of the message shown when Clementine only takes paired devices, and this one isn't paired with it. %1$s is the computer's name or address. -->
-    <string name="pairing_needed_title">%1$s only allows paired devices</string>
-    <!-- Text of the same message. %1$s is the computer's name or address. -->
-    <string name="pairing_needed_text">To use %1$s from this device, pair with it. Clementine shows a code in its Network Remote settings, under Pair a device.</string>
     <!-- Button: pair this device with Clementine again. -->
     <string name="pairing_pair_again">Pair again</string>
     <!-- Button: close the message without pairing again. -->
     <string name="pairing_not_now">Not now</string>
-    <!-- Title of the sheet where the pairing words are typed, when this device was paired with that Clementine before. %1$s is the computer's name or address. -->
+    <!-- Title of the pairing sheet and the word-entry sheet, when this device was paired with that Clementine before. %1$s is the computer's name or address. -->
     <string name="pairing_again_title">Pair with %1$s again</string>
     <!-- Text of the same sheet. -->
     <string name="pairing_again_text">Type the words shown in Clementine\'s Network Remote settings, or scan its code with your camera.</string>

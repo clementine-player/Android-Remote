@@ -9,15 +9,10 @@
     <string name="connectdialog_download_data">Andmed on allalaadimisel</string>
     <string name="connectdialog_error">Ei leidnud hosti</string>
     <string name="connectdialog_ip_hint">Sisesta IP-aadress</string>
-    <string name="connect_intro">Vali arvuti, milles leiduvat Clementine\'i soovid juhtida. Ta peab olema selle nutiseadmega samas WiFi võrgus.</string>
     <string name="connect_on_network">Sinu võrgud</string>
     <string name="connect_search_again">Otsi lugu</string>
     <string name="connect_searching">Otsin Clementine\'iga arvutit…</string>
-    <string name="connect_searching_help">Kas kuidagi  pole näha\? Kontrolli, kas arvutis on ligipääs võrgus sisse lülitatud või sisesta aadress käsitsi.</string>
     <string name="connect_server_address">%1$s · port %2$d</string>
-    <string name="connect_not_searching">Ei otsi sellest võrgust</string>
-    <string name="connect_not_searching_help">Kui Clementine\'i kaugjuhtimispuldil puudub õigus tuvastada seadmeid lähikonnast, siis ta ei suuda leida sinu arvutit, kus Clementine töötab. Sisesta alljärgnevas vajalik aadress või luba seadistustest selle õiguse kasutamine sisse. </string>
-    <string name="connect_enter_address">Või sisesta aadress</string>
     <string name="connect_address">Aadress</string>
     <string name="connect_requirements">Vajalik on Clementine\'i versioon %1$s või hilisem ja valik „Tarvikud“ → „Eelistused“ → „Kaugjuhtimispult“ on lülitatud sisse.</string>
 

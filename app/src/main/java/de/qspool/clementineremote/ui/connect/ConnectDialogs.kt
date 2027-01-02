@@ -4,22 +4,31 @@ import android.Manifest
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -30,6 +39,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -41,14 +52,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.qspool.clementineremote.R
 import de.qspool.clementineremote.backend.pairing.PairingLink
 
-/** A dialog over the connect screen. */
+/** A dialog or sheet over the connect screen. */
 sealed interface ConnectDialog {
 
     /**
@@ -63,11 +77,34 @@ sealed interface ConnectDialog {
     /** Why the app asks for [permissions], before Android asks. */
     data class Permissions(val permissions: List<String>) : ConnectDialog
 
+    /** Sheet for typing an address or picking one used before. */
+    data object EnterAddress : ConnectDialog
+
+    /**
+     * Choose how to pair with the Clementine [name] at [host] and [port]: scan its code or type the
+     * words. [again] when this device was paired with it before; [needed] when opened because
+     * Clementine refused an unpaired device.
+     */
+    data class PairChooser(
+        val host: String,
+        val port: Int,
+        val name: String,
+        val again: Boolean = false,
+        val needed: Boolean = false,
+    ) : ConnectDialog
+
     /**
      * Pair with the Clementine at [host] and [port] by typing the words it shows; [name] is what to
-     * call it. [again] when this device was paired with it before.
+     * call it. [again] when this device was paired with it before. Cancelling returns to [returnTo]
+     * if opened from the pairing chooser.
      */
-    data class PairByWords(val host: String, val port: Int, val name: String, val again: Boolean = false) : ConnectDialog
+    data class PairByWords(
+        val host: String,
+        val port: Int,
+        val name: String,
+        val again: Boolean = false,
+        val returnTo: PairChooser? = null,
+    ) : ConnectDialog
 
     /**
      * What answered at [host] and [port] as the paired Clementine [name] couldn't prove it's that
@@ -78,17 +115,17 @@ sealed interface ConnectDialog {
     /** The Clementine [name] at [host] and [port] says this device was removed from its paired devices. */
     data class Removed(val host: String, val port: Int, val name: String) : ConnectDialog
 
-    /** The Clementine [name] at [host] and [port] only allows paired devices, and this one isn't. */
-    data class PairingNeeded(val host: String, val port: Int, val name: String) : ConnectDialog
-
     /**
      * A pairing code was scanned: pair with the Clementine it's from? With [replacing], the name
      * of that Clementine, this device is paired with it already, and pairing again replaces that.
      */
     data class PairFromLink(val link: PairingLink, val replacing: String? = null) : ConnectDialog
 
-    /** The camera, scanning for Clementine's pairing code. */
-    data object ScanCode : ConnectDialog
+    /**
+     * The camera, scanning for Clementine's pairing code. Cancelling returns to [returnTo] if
+     * opened from the pairing chooser, or to the connect screen if null.
+     */
+    data class ScanCode(val returnTo: PairChooser? = null) : ConnectDialog
 }
 
 /** Shows [dialog]; [onDismiss] closes it. */
@@ -98,6 +135,9 @@ internal fun ConnectDialogs(
     actions: ConnectActions,
     /** The words pairing codes are made of, in order, to suggest as they're typed. */
     pairingWords: List<String> = emptyList(),
+    host: String = "",
+    knownHosts: List<String> = emptyList(),
+    onReplaceDialog: (ConnectDialog?) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     when (dialog) {
@@ -106,26 +146,55 @@ internal fun ConnectDialogs(
             onDismiss()
             actions.onPlayOnPhone()
         }
-        ConnectDialog.ScanCode -> ScanCodeScreen(
+        ConnectDialog.EnterAddress -> EnterAddressSheet(
+            initialHost = host,
+            knownHosts = knownHosts,
+            onDismiss = onDismiss,
+            onConnect = { entered ->
+                onDismiss()
+                actions.onConnect(entered)
+            },
+        )
+        is ConnectDialog.PairChooser -> PairChooserSheet(
+            dialog = dialog,
+            onDismiss = onDismiss,
+            onScan = { actions.onScanCode(returnTo = dialog) },
+            onTypeWords = { actions.onTypeWords(dialog) },
+        )
+        is ConnectDialog.ScanCode -> ScanCodeScreen(
             onScanned = actions::onCodeScanned,
             onOpenAppSettings = actions::onOpenAppSettings,
-            onDismiss = onDismiss,
+            onDismiss = {
+                if (dialog.returnTo != null) {
+                    onReplaceDialog(dialog.returnTo)
+                } else {
+                    onDismiss()
+                }
+            },
         )
         ConnectDialog.AuthCode -> AuthCodeDialog(onDismiss) {
             onDismiss()
             actions.onAuthCode(it)
         }
         is ConnectDialog.PairByWords -> PairByWordsSheet(
-            dialog,
-            pairingWords,
-            onDismiss,
+            dialog = dialog,
+            words = pairingWords,
+            onDismiss = {
+                if (dialog.returnTo != null) {
+                    onReplaceDialog(dialog.returnTo)
+                } else {
+                    onDismiss()
+                }
+            },
             onPair = {
                 onDismiss()
                 actions.onPairWithWords(dialog, it)
             },
             onScan = {
-                onDismiss()
-                actions.onScanCode()
+                if (dialog.returnTo == null) {
+                    onDismiss()
+                }
+                actions.onScanCode(returnTo = dialog.returnTo)
             },
         )
         is ConnectDialog.IdentityChanged -> PairingPromptDialog(
@@ -146,16 +215,6 @@ internal fun ConnectDialogs(
         ) {
             onDismiss()
             actions.onPairAgain(dialog.host, dialog.port, dialog.name)
-        }
-        is ConnectDialog.PairingNeeded -> PairingPromptDialog(
-            title = stringResource(R.string.pairing_needed_title, dialog.name),
-            text = stringResource(R.string.pairing_needed_text, dialog.name),
-            pairLabel = R.string.pairing_pair,
-            pairStandsOut = true,
-            onDismiss = onDismiss,
-        ) {
-            onDismiss()
-            actions.onPair(dialog.host, dialog.port, dialog.name)
         }
         is ConnectDialog.PairFromLink -> PairFromLinkDialog(dialog, onDismiss) {
             onDismiss()
@@ -183,6 +242,209 @@ internal fun ConnectDialogs(
                 ) { Text(stringResource(R.string.dialog_continue)) }
             },
         )
+    }
+}
+
+/** Sheet for connecting by typing an address, or picking one used before. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun EnterAddressSheet(
+    initialHost: String,
+    knownHosts: List<String>,
+    onDismiss: () -> Unit,
+    onConnect: (String) -> Unit,
+) {
+    var draft by rememberSaveable { mutableStateOf(initialHost) }
+    var edited by rememberSaveable { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    val trimmed = draft.trim()
+    val suggestions = remember(knownHosts, draft, edited) {
+        ConnectList.usedBefore(knownHosts, draft, edited)
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { SheetDragHandle() },
+        // The sheet is a window of its own: its test tags are resource IDs too, for UI Automator.
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                .testTag("enterAddressSheet"),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                stringResource(R.string.connect_enter_address),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() },
+            )
+            OutlinedTextField(
+                value = draft,
+                onValueChange = {
+                    draft = it
+                    edited = true
+                },
+                label = { Text(stringResource(R.string.connect_address)) },
+                placeholder = { Text("192.168.1.20") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                ),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Go,
+                ),
+                keyboardActions = KeyboardActions(onGo = {
+                    if (trimmed.isNotEmpty()) {
+                        onConnect(trimmed)
+                    }
+                }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .focusRequester(focusRequester)
+                    .testTag("etIp"),
+            )
+            Button(
+                onClick = { if (trimmed.isNotEmpty()) onConnect(trimmed) },
+                enabled = trimmed.isNotEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp)
+                    .testTag("btnConnect"),
+            ) {
+                Text(stringResource(R.string.connectdialog_connect))
+            }
+            if (suggestions.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionTitle(R.string.connect_used_before, Modifier.padding(horizontal = 8.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column {
+                            suggestions.forEachIndexed { index, suggestion ->
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        thickness = Dp.Hairline,
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                }
+                                SmallActionRow(
+                                    icon = R.drawable.ic_history,
+                                    title = suggestion,
+                                    onClick = { onConnect(suggestion.trim()) },
+                                    modifier = Modifier.testTag("usedBefore$index"),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Sheet for choosing how to pair with a known Clementine: scan its code or type the eight words. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+@Composable
+private fun PairChooserSheet(
+    dialog: ConnectDialog.PairChooser,
+    onDismiss: () -> Unit,
+    onScan: () -> Unit,
+    onTypeWords: () -> Unit,
+) {
+    val whereToLook = stringResource(R.string.pairing_chooser_text)
+    val body = if (dialog.needed) {
+        stringResource(R.string.pairing_chooser_needed, dialog.name) + " " + whereToLook
+    } else {
+        whereToLook
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { SheetDragHandle() },
+        // The sheet is a window of its own: its test tags are resource IDs too, for UI Automator.
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                .testTag("pairChooser"),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                stringResource(
+                    if (dialog.again) R.string.pairing_again_title else R.string.pairing_words_title,
+                    dialog.name,
+                ),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                body,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column {
+                    SmallActionRow(
+                        icon = R.drawable.ic_qr_code,
+                        title = stringResource(R.string.pairing_scan_code),
+                        detail = stringResource(R.string.pairing_chooser_scan_detail),
+                        onClick = onScan,
+                        modifier = Modifier.testTag("btnScanCode"),
+                    )
+                    HorizontalDivider(
+                        thickness = Dp.Hairline,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    SmallActionRow(
+                        icon = R.drawable.ic_keyboard,
+                        title = stringResource(R.string.pairing_type_words),
+                        detail = stringResource(R.string.pairing_chooser_words_detail),
+                        onClick = onTypeWords,
+                        modifier = Modifier.testTag("btnTypeWords"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Standard bottom-sheet drag handle with a full 48 dp touch target. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetDragHandle() {
+    Box(
+        Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BottomSheetDefaults.DragHandle()
     }
 }
 
@@ -314,7 +576,7 @@ private fun PairFromLinkDialog(dialog: ConnectDialog.PairFromLink, onDismiss: ()
     )
 }
 
-/** Something changed about a pairing, or Clementine needs one: offers to pair, or not now. */
+/** Something changed about a pairing: offers to pair again, or not now. */
 @Composable
 private fun PairingPromptDialog(
     title: String,
@@ -354,7 +616,7 @@ private fun PairingPromptDialog(
  * Pairing by hand: eight numbered boxes for the eight words Clementine shows, each ticked once it
  * holds one of them, with words to pick from for the box being typed in.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun PairByWordsSheet(
     dialog: ConnectDialog.PairByWords,
@@ -370,7 +632,15 @@ private fun PairByWordsSheet(
     val code = entry.code(wordSet)
     val pair = { code?.let(onPair) ?: Unit }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { SheetDragHandle() },
+        // The sheet is a window of its own: its test tags are resource IDs too, for UI Automator.
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+    ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp).testTag("pairByWords"),

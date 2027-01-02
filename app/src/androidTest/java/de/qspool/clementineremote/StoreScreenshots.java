@@ -276,6 +276,7 @@ public class StoreScreenshots {
         mContext.startActivity(new Intent(mContext, ConnectActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         dismissNotResponding();
+        waitFor(tag("btnEnterAddress")).click();
         waitFor(tag("btnConnect")).click();
         waitFor(tag("navQueue"));
         play("Clair de lune");
@@ -293,10 +294,11 @@ public class StoreScreenshots {
     public void takeScreenshots() {
         mContext.startActivity(new Intent(mContext, ConnectActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        waitFor(tag("btnConnect"));
+        waitFor(tag("btnEnterAddress"));
         screenshot("6_connect");
 
-        mDevice.findObject(tag("btnConnect")).click();
+        mDevice.findObject(tag("btnEnterAddress")).click();
+        waitFor(tag("btnConnect")).click();
         // Connected: the queue shows.
         waitFor(tag("navQueue"));
 
@@ -403,7 +405,7 @@ public class StoreScreenshots {
         screenshot("dark_5_connection");
         // Switching Clementine disconnects, back to the connect screen.
         mDevice.findObject(tag("btnSwitch")).click();
-        waitFor(tag("btnConnect"));
+        waitFor(tag("btnEnterAddress"));
         SystemClock.sleep(SETTLE_MILLIS);
         screenshot("dark_6_connect");
     }

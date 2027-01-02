@@ -7,15 +7,10 @@
     <string name="connectdialog_download_data">Scaricamento dei dati</string>
     <string name="connectdialog_error">Impossibile raggiungere l\'host</string>
     <string name="connectdialog_ip_hint">Digita l\'indirizzo IP</string>
-    <string name="connect_intro">Seleziona l\'istanza di Clementine che vuoi controllare. Deve essere collegata alla stessa rete Wi-Fi di questo telefono.</string>
     <string name="connect_on_network">Sulla tua rete</string>
     <string name="connect_search_again">Cerca ancora</string>
     <string name="connect_searching">Alla ricerca di Clementine…</string>
-    <string name="connect_searching_help">Non appare\? Verifica che il suo controllo remoto di rete sia attivo oppure digita il suo indirizzo qui sotto.</string>
     <string name="connect_server_address">%1$s · porta %2$d</string>
-    <string name="connect_not_searching">Non sto cercando su questa rete</string>
-    <string name="connect_not_searching_help">Senza l\'autorizzazione per i dispositivi nelle vicinanze, Clementine Remote non riesce a trovare Clementine sulla tua rete. Digita il suo indirizzo qui sotto oppure attiva l\'autorizzazione.</string>
-    <string name="connect_enter_address">Oppure digita il suo indirizzo</string>
     <string name="connect_address">Indirizzo</string>
     <string name="connect_requirements">Richiede Clementine %1$s o versione successiva, con l\'opzione Strumenti → Preferenze → Controllo remoto di rete attivata.</string>
     <string name="player_nosong">Nessun brano in riproduzione</string>

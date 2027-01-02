@@ -9,15 +9,10 @@
     <string name="connectdialog_download_data">Hämtar data</string>
     <string name="connectdialog_error">Det gick inte att nå datorn</string>
     <string name="connectdialog_ip_hint">Ange IP-adress</string>
-    <string name="connect_intro">Välj vilken dator med Clementine du vill styra. Datorn och telefonen måste vara anslutna till samma wifi-nätverk.</string>
     <string name="connect_on_network">På ditt nätverk</string>
     <string name="connect_search_again">Sök igen</string>
     <string name="connect_searching">Söker efter Clementine…</string>
-    <string name="connect_searching_help">Hittar du inte Clementine? Kontrollera att nätverksfjärrkontrollen är aktiverad i Clementine eller ange datorns adress nedan.</string>
     <string name="connect_server_address">%1$s · port %2$d</string>
-    <string name="connect_not_searching">Söker inte på det här nätverket</string>
-    <string name="connect_not_searching_help">Utan behörigheten Enheter i närheten kan Clementine Remote inte hitta Clementine på ditt nätverk. Ange adressen nedan eller aktivera behörigheten.</string>
-    <string name="connect_enter_address">Eller ange adressen</string>
     <string name="connect_address">Adress</string>
     <string name="connect_requirements">Kräver Clementine %1$s eller senare. Aktivera nätverksfjärrkontrollen under Verktyg → Inställningar → Nätverksfjärrkontroll.</string>
 
@@ -614,8 +609,6 @@
     <!-- Pairing this device with Clementine, so that their connection is encrypted. "Network
          Remote settings" names the page of Clementine's settings, and "Pair a device" a section of
          it. -->
-    <!-- On the connect screen, beside a QR code icon and above the button that opens the camera: how to pair. -->
-    <string name="pairing_scan_hint">Det går snabbast och är säkrast att skanna koden under Nätverksfjärrkontroll i Clementines inställningar.</string>
     <!-- Button on the connect screen: opens the camera, in the app, to scan Clementine's pairing code. -->
     <string name="pairing_scan_code">Skanna koden</string>
     <!-- Title of the screen showing the camera, to scan Clementine's pairing code. -->
@@ -624,8 +617,6 @@
     <string name="pairing_scanner_hint">Rikta kameran mot koden för att parkoppla en enhet. Du hittar den under Nätverksfjärrkontroll i Clementines inställningar.</string>
     <!-- On the screen showing the camera: the camera saw a QR code, but not one of Clementine's pairing codes. -->
     <string name="pairing_scanner_not_a_code">Det här är ingen parkopplingskod för Clementine. Rikta kameran mot koden under Nätverksfjärrkontroll i Clementines inställningar.</string>
-    <!-- On the screen showing the camera, when this app isn't allowed to use it. -->
-    <string name="pairing_camera_denied">Clementine Remote har inte behörighet att använda kameran. Ge appen behörighet i appinställningarna för att skanna koden eller skriv in orden i stället.</string>
     <!-- Button on the connect screen: pair with the Clementine at the address typed in, by typing the words it shows. -->
     <string name="pairing_type_words">Skriv in orden</string>
     <!-- Title of the question asked after scanning Clementine's pairing code. %1$s is the address, such as 192.168.1.20. -->
@@ -654,8 +645,6 @@
     <string name="pairing_word_box">Ord %1$d</string>
     <!-- Button on the sheet where the pairing words are typed: opens the camera, to scan Clementine's code. -->
     <string name="pairing_scan_instead">Skanna koden i stället</string>
-    <!-- Shown while pairing with Clementine. -->
-    <string name="pairing_in_progress">Parkopplar med Clementine</string>
     <!-- Title of the message shown when pairing didn't work. -->
     <string name="pairing_failed_title">Det gick inte att parkoppla</string>
     <!-- Pairing didn't work: nothing answered. %1$s is the address, such as 192.168.1.20. -->
@@ -668,8 +657,6 @@
     <string name="pairing_other_server">En annan dator med Clementine svarade. Ingen parkoppling gjordes. Kontrollera att enheten är ansluten till samma wifi-nätverk som datorn där koden visas och skanna sedan koden igen.</string>
     <!-- Something that isn't a pairing code Clementine made was opened as one. -->
     <string name="pairing_bad_link">Den här versionen av appen kan inte använda parkopplingskoden. Gå till Nätverksfjärrkontroll i Clementines inställningar och skanna koden igen.</string>
-    <!-- No camera to scan Clementine's code with. -->
-    <string name="pairing_no_camera">Den här enheten saknar kamera. Skriv in orden i stället.</string>
     <!-- Title of the message shown when what answered at a paired Clementine's address couldn't prove it's that Clementine. %1$s is the computer's name or address. -->
     <string name="pairing_identity_changed_title">Identiteten för %1$s har ändrats</string>
     <!-- Text of the same message. %1$s is the computer's name or address. -->
