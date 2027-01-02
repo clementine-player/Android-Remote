@@ -13,6 +13,7 @@ import de.qspool.clementineremote.backend.pairing.Pairing
 import de.qspool.clementineremote.backend.pairing.PairingStore
 import de.qspool.clementineremote.backend.pairing.PskSocket
 import de.qspool.clementineremote.backend.pairing.RemoteKeys
+import de.qspool.clementineremote.testing.NoAnimationsRule
 import de.qspool.clementineremote.ui.connect.ConnectDialog
 import de.qspool.clementineremote.ui.connect.ConnectViewModel
 import de.qspool.clementineremote.ui.connect.Server
@@ -22,6 +23,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -38,6 +40,9 @@ import java.time.Duration
  */
 @RunWith(RobolectricTestRunner::class)
 class AutoConnectTest {
+
+    @get:Rule
+    val noAnimations = NoAnimationsRule()
 
     private var controller: ActivityController<ConnectActivity>? = null
 
