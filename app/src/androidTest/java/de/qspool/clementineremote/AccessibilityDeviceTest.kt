@@ -67,7 +67,14 @@ class AccessibilityDeviceTest {
             dark = theme
             compose.waitForIdle()
             if (dialog) {
-                compose.onNode(isDialog()).tryPerformAccessibilityChecks()
+                try {
+                    compose.onNode(isDialog()).tryPerformAccessibilityChecks()
+                } catch (e: Throwable) {
+                    val window = compose.activity.window.decorView
+                    Log.e(TAG, "Dialog in ${window.width}x${window.height}px at ${window.resources.displayMetrics.density}x")
+                    compose.onNode(isDialog(), useUnmergedTree = true).printToLog(TAG)
+                    throw e
+                }
             } else {
                 checkRoot()
             }
